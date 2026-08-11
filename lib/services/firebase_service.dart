@@ -131,4 +131,35 @@ class FirebaseService {
     }
     return [];
   }
+
+  // --- SEGUIMIENTO DE EPISODIOS ---
+  static DatabaseReference? _userWatchedRef(int idMal) {
+    final user = currentUser;
+    if (user == null) return null;
+    return _db.ref('users/${user.uid}/watched/$idMal');
+  }
+
+  static Future<void> addWatchedEpisode(int idMal, int episodeNumber) async {
+    final ref = _userWatchedRef(idMal);
+    if (ref == null) throw Exception('Debes iniciar sesión para guardar tu progreso.');
+    await ref.child(episodeNumber.toString()).set(true);
+  }
+
+  static Future<void> removeWatchedEpisode(int idMal, int episodeNumber) async {
+    final ref = _userWatchedRef(idMal);
+    if (ref == null) throw Exception('Debes iniciar sesión para borrar tu progreso.');
+    await ref.child(episodeNumber.toString()).remove();
+  }
+
+  static Future<List<int>> getWatchedEpisodes(int idMal) async {
+    final ref = _userWatchedRef(idMal);
+    if (ref == null) return [];
+    
+    final snapshot = await ref.get();
+    if (snapshot.exists) {
+      final data = snapshot.value as Map<dynamic, dynamic>;
+      return data.keys.map((k) => int.parse(k.toString())).toList();
+    }
+    return [];
+  }
 }

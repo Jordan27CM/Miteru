@@ -159,6 +159,76 @@ class AniListService {
     }
   }
 
+  static Future<String?> getKitsuId(int malId) async {
+    try {
+      final res = await http.get(Uri.parse('https://kitsu.io/api/edge/mappings?filter[externalSite]=myanimelist/anime&filter[externalId]=$malId'));
+      if (res.statusCode != 200) return null;
+      final data = json.decode(res.body);
+      if (data['data'] == null || data['data'].isEmpty) return null;
+      final mappingItemUrl = data['data'][0]['relationships']['item']['links']['related'];
+      final animeRes = await http.get(Uri.parse(mappingItemUrl));
+      return json.decode(animeRes.body)['data']['id'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchJikanEpisodes(int malId, int page) async {
+    try {
+      final res = await http.get(Uri.parse('https://api.jikan.moe/v4/anime/$malId/episodes?page=$page'));
+      if (res.statusCode != 200) return [];
+      final data = json.decode(res.body);
+      if (data['data'] == null) return [];
+      
+      List<Map<String, dynamic>> episodes = [];
+      for (var ep in data['data']) {
+        episodes.add({
+          'number': ep['mal_id'],
+          'titleJapanese': ep['title_japanese'],
+          'titleRomaji': ep['title_romanji'],
+          'score': ep['score'],
+          'filler': ep['filler'],
+          'recap': ep['recap'],
+          'aired': ep['aired'],
+        });
+      }
+      return episodes;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchKitsuEpisodesBatch(String kitsuId, int offset) async {
+    try {
+      // Pedimos de a 40 episodios (2 páginas de 20 para ser eficientes)
+      final req1 = http.get(Uri.parse('https://kitsu.io/api/edge/anime/$kitsuId/episodes?page[limit]=20&page[offset]=$offset'));
+      final req2 = http.get(Uri.parse('https://kitsu.io/api/edge/anime/$kitsuId/episodes?page[limit]=20&page[offset]=${offset + 20}'));
+      
+      final responses = await Future.wait([req1, req2]);
+      List<Map<String, dynamic>> episodes = [];
+      
+      for (var res in responses) {
+        if (res.statusCode != 200) continue;
+        final data = json.decode(res.body);
+        if (data['data'] == null) continue;
+        for (var ep in data['data']) {
+          final attr = ep['attributes'];
+          if (attr == null) continue;
+          episodes.add({
+            'title': attr['canonicalTitle'],
+            'thumbnail': attr['thumbnail']?['original'],
+            'synopsis': attr['synopsis'],
+            'number': attr['number'],
+            'length': attr['length'],
+          });
+        }
+      }
+      return episodes;
+    } catch (_) {
+      return [];
+    }
+  }
+
   static Future<Anime> getAnimeDetails(int idMal) async {
     final String query = '''
       query {
@@ -175,6 +245,33 @@ class AniListService {
           format
           season
           seasonYear
+          duration
+          streamingEpisodes {
+            title
+            thumbnail
+            url
+            site
+          }
+          isAdult
+          tags { name }
+          rankings { rank type }
+          staff(sort: [RELEVANCE]) {
+            edges {
+              role
+              node { name { full } }
+            }
+          }
+          recommendations(sort: [RATING_DESC], page: 1, perPage: 10) {
+            edges {
+              node {
+                mediaRecommendation {
+                  idMal
+                  title { romaji }
+                  coverImage { large color }
+                }
+              }
+            }
+          }
           studios(isMain: true) {
             nodes { name }
           }
@@ -223,11 +320,14 @@ class AniListService {
             String cleanDesc = animeData['description'].replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '');
             final translator = GoogleTranslator();
             final translation = await translator.translate(cleanDesc, to: 'es');
-            animeData['description'] = translation.text; // Reemplazamos con el texto en español
+            animeData['description'] = translation.text; 
           } catch (e) {
           }
         }
 
+        // Los episodios ya no se cargan aquí para optimizar la velocidad.
+        // Se cargarán bajo demanda en EpisodesBottomSheet.
+        
         return Anime.fromJson(animeData);
       } else {
         throw Exception('Error HTTP: \${response.statusCode}');
