@@ -1,4 +1,5 @@
 /// Clasificación por edad. MyAnimeList (vía Jikan) da: G, PG, PG-13, "R - 17+", "R+ - Mild Nudity" y "Rx - Hentai".
+library;
 
 /// Edad mínima para ver un anime: 0 = todo público; null = no se muestra a nadie (contenido sexual explícito).
 /// Sin clasificación (Jikan caído) se usa el género Ecchi de AniList para no dejar pasar ese contenido.

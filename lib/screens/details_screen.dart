@@ -11,6 +11,7 @@ import '../widgets/episode_tracker_dialog.dart';
 import '../widgets/miteru_ui.dart';
 import '../widgets/age_gate.dart';
 import '../services/age_rating.dart';
+import '../services/text_clean.dart';
 
 class DetailsScreen extends StatefulWidget {
   final int idMal;
@@ -69,7 +70,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
           final anime = snapshot.data!;
           final minAge = minAgeFor(isAdult: anime.isAdult ?? false, rating: anime.ageRating, genres: anime.genres);
           if (minAge != 0 && !_ageOk) return AgeGate(minAge: minAge, onAllowed: () => setState(() => _ageOk = true));
-          final cleanDesc = anime.description?.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '') ?? 'Sin sinopsis disponible.';
+          final cleanDesc = (anime.description == null ? null : cleanText(anime.description!)) ?? 'Sin sinopsis disponible.';
           // El botón "Tráiler" baja hasta el reproductor de la página.
           final trailerKey = _trailerKey;
           void openEpisodes() => _openEpisodes(context, anime);
@@ -710,9 +711,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
+        color: isSelected ? color.withValues(alpha: 0.1) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isSelected ? color.withOpacity(0.5) : Colors.transparent),
+        border: Border.all(color: isSelected ? color.withValues(alpha: 0.5) : Colors.transparent),
       ),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

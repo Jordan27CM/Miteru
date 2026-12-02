@@ -37,9 +37,9 @@ class LandingScreen extends StatelessWidget {
               height: 400,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: MiteruColors.brand.withOpacity(0.15),
+                color: MiteruColors.brand.withValues(alpha: 0.15),
                 boxShadow: [
-                  BoxShadow(color: MiteruColors.brand.withOpacity(0.2), blurRadius: 100, spreadRadius: 50),
+                  BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.2), blurRadius: 100, spreadRadius: 50),
                 ],
               ),
             ),
@@ -52,9 +52,9 @@ class LandingScreen extends StatelessWidget {
               height: 300,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: MiteruColors.brand.withOpacity(0.1),
+                color: MiteruColors.brand.withValues(alpha: 0.1),
                 boxShadow: [
-                  BoxShadow(color: MiteruColors.brand.withOpacity(0.1), blurRadius: 100, spreadRadius: 50),
+                  BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.1), blurRadius: 100, spreadRadius: 50),
                 ],
               ),
             ),
@@ -129,7 +129,7 @@ class LandingScreen extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(40),
                             boxShadow: [
-                              BoxShadow(color: MiteruColors.brand.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, 8)),
+                              BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.5), blurRadius: 20, offset: const Offset(0, 8)),
                             ],
                           ),
                           child: const Row(

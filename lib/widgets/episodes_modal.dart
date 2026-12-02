@@ -21,9 +21,9 @@ class EpisodesModal extends StatefulWidget {
 class _EpisodesModalState extends State<EpisodesModal> {
   final ScrollController _scrollController = ScrollController();
 
-  List<Map<String, dynamic>> _episodes = [];
-  Map<int, Map<String, dynamic>> _jikanCache = {};
-  Set<int> _fetchedJikanPages = {};
+  final List<Map<String, dynamic>> _episodes = [];
+  final Map<int, Map<String, dynamic>> _jikanCache = {};
+  final Set<int> _fetchedJikanPages = {};
   Set<int> _watchedEpisodes = {};
   StreamSubscription<List<int>>? _watchedSub;
 
@@ -86,8 +86,11 @@ class _EpisodesModalState extends State<EpisodesModal> {
   Future<void> _fetchMoreEpisodes({bool isInitial = false}) async {
     if (!mounted) return;
     setState(() {
-      if (isInitial) _isLoading = true;
-      else _isLoadingMore = true;
+      if (isInitial) {
+        _isLoading = true;
+      } else {
+        _isLoadingMore = true;
+      }
     });
 
     try {
@@ -184,8 +187,11 @@ class _EpisodesModalState extends State<EpisodesModal> {
     } catch (e, st) {
       reportError(e, st, reason: 'Guardar episodio visto');
       setState(() {
-        if (isWatched) _watchedEpisodes.add(epNumber);
-        else _watchedEpisodes.remove(epNumber);
+        if (isWatched) {
+          _watchedEpisodes.add(epNumber);
+        } else {
+          _watchedEpisodes.remove(epNumber);
+        }
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -451,7 +457,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
                     width: 100,
                     height: 60,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
+                    errorBuilder: (_, _, _) => Container(
                       width: 100,
                       height: 60,
                       color: MiteruColors.bg200,
@@ -578,7 +584,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
                         width: 120,
                         height: 68,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+                        errorBuilder: (_, _, _) => Container(
                           width: 120,
                           height: 68,
                           color: MiteruColors.bg200,

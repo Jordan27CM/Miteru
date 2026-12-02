@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
 import '../services/firebase_service.dart';
-import '../widgets/episode_tracker_dialog.dart';
 import 'details_screen.dart';
 import '../widgets/miteru_ui.dart';
 

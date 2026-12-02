@@ -104,9 +104,13 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
         int score = 0;
         if (anime.genres != null) {
           for (var genre in anime.genres!) {
-            if (tier1.contains(genre)) score += 100;
-            else if (tier2.contains(genre)) score += 50;
-            else if (!vetoList.contains(genre)) score += 10;
+            if (tier1.contains(genre)) {
+              score += 100;
+            } else if (tier2.contains(genre)) {
+              score += 50;
+            } else if (!vetoList.contains(genre)) {
+              score += 10;
+            }
           }
         }
         scores[anime.idMal] = score;
@@ -171,7 +175,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
             width: 300, height: 300,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [MiteruColors.brand.withOpacity(0.12), Colors.transparent]),
+              gradient: RadialGradient(colors: [MiteruColors.brand.withValues(alpha: 0.12), Colors.transparent]),
             ),
           ),
         ),
@@ -181,7 +185,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
             width: 250, height: 250,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [MiteruColors.brand.withOpacity(0.10), Colors.transparent]),
+              gradient: RadialGradient(colors: [MiteruColors.brand.withValues(alpha: 0.10), Colors.transparent]),
             ),
           ),
         ),
@@ -203,9 +207,9 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                           borderRadius: BorderRadius.circular(28),
                           gradient: LinearGradient(
                             begin: Alignment.topLeft, end: Alignment.bottomRight,
-                            colors: [MiteruColors.ink.withOpacity(0.12), MiteruColors.ink.withOpacity(0.04)],
+                            colors: [MiteruColors.ink.withValues(alpha: 0.12), MiteruColors.ink.withValues(alpha: 0.04)],
                           ),
-                          border: Border.all(color: MiteruColors.ink.withOpacity(0.1)),
+                          border: Border.all(color: MiteruColors.ink.withValues(alpha: 0.1)),
                         ),
                         child: const Icon(Icons.people_alt_rounded, size: 42, color: MiteruColors.ink),
                       ),
@@ -224,7 +228,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                   const SizedBox(height: 14),
                   Text(
                     'Mezcla los gustos de dos personas y descubre el anime perfecto para disfrutar en grupo.',
-                    style: TextStyle(color: MiteruColors.ink.withOpacity(0.55), fontSize: 15, height: 1.6),
+                    style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.55), fontSize: 15, height: 1.6),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 44),
@@ -235,7 +239,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
                         gradient: const LinearGradient(colors: [MiteruColors.brand, MiteruColors.brand]),
-                        boxShadow: [BoxShadow(color: MiteruColors.brand.withOpacity(0.35), blurRadius: 18, offset: const Offset(0, 6))],
+                        boxShadow: [BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6))],
                       ),
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
@@ -293,8 +297,8 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(30),
-                            color: accentColor.withOpacity(0.12),
-                            border: Border.all(color: accentColor.withOpacity(0.25)),
+                            color: accentColor.withValues(alpha: 0.12),
+                            border: Border.all(color: accentColor.withValues(alpha: 0.25)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -393,7 +397,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
                             gradient: LinearGradient(colors: [accentColor, accentGlow]),
-                            boxShadow: [BoxShadow(color: accentColor.withOpacity(0.35), blurRadius: 18, offset: const Offset(0, 6))],
+                            boxShadow: [BoxShadow(color: accentColor.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6))],
                           ),
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
@@ -404,7 +408,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                             onPressed: () {
                               if (prefs.likedGenres.isEmpty && prefs.dislikedGenres.isEmpty && !prefs.onlyShort && !prefs.onlyModern && !prefs.highQuality) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: const Text('Selecciona al menos una preferencia.'), backgroundColor: MiteruColors.ink.withOpacity(0.1), behavior: SnackBarBehavior.floating),
+                                  SnackBar(content: const Text('Selecciona al menos una preferencia.'), backgroundColor: MiteruColors.ink.withValues(alpha: 0.1), behavior: SnackBarBehavior.floating),
                                 );
                                 return;
                               }
@@ -444,15 +448,15 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: MiteruColors.ink.withOpacity(0.03),
-        border: Border.all(color: MiteruColors.ink.withOpacity(0.05)),
+        color: MiteruColors.ink.withValues(alpha: 0.03),
+        border: Border.all(color: MiteruColors.ink.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSectionHeader(icon, title, color),
           const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: MiteruColors.ink.withOpacity(0.3), fontSize: 12)),
+          Text(subtitle, style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.3), fontSize: 12)),
           const SizedBox(height: 14),
           _buildGenreChips(prefs, isLikeSection: isLikeSection),
         ],
@@ -488,8 +492,11 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
           return GestureDetector(
             onTap: isDisabled ? null : () {
               setState(() {
-                if (isSelected) prefs.likedGenres.remove(name);
-                else prefs.likedGenres.add(name);
+                if (isSelected) {
+                  prefs.likedGenres.remove(name);
+                } else {
+                  prefs.likedGenres.add(name);
+                }
               });
             },
             child: AnimatedContainer(
@@ -497,13 +504,13 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                color: isSelected ? MiteruColors.success.withOpacity(0.15) : isDisabled ? MiteruColors.ink.withOpacity(0.01) : MiteruColors.ink.withOpacity(0.04),
-                border: Border.all(color: isSelected ? MiteruColors.success.withOpacity(0.4) : MiteruColors.ink.withOpacity(0.05)),
+                color: isSelected ? MiteruColors.success.withValues(alpha: 0.15) : isDisabled ? MiteruColors.ink.withValues(alpha: 0.01) : MiteruColors.ink.withValues(alpha: 0.04),
+                border: Border.all(color: isSelected ? MiteruColors.success.withValues(alpha: 0.4) : MiteruColors.ink.withValues(alpha: 0.05)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 14, color: isSelected ? MiteruColors.success : (isDisabled ? Colors.white12 : chipColor.withOpacity(0.6))),
+                  Icon(icon, size: 14, color: isSelected ? MiteruColors.success : (isDisabled ? Colors.white12 : chipColor.withValues(alpha: 0.6))),
                   const SizedBox(width: 5),
                   Text(name, style: TextStyle(color: isSelected ? MiteruColors.success : (isDisabled ? Colors.white12 : MiteruColors.inkMuted), fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                 ],
@@ -527,8 +534,11 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                 return;
               }
               setState(() {
-                if (isSelected) prefs.dislikedGenres.remove(name);
-                else prefs.dislikedGenres.add(name);
+                if (isSelected) {
+                  prefs.dislikedGenres.remove(name);
+                } else {
+                  prefs.dislikedGenres.add(name);
+                }
               });
             },
             child: AnimatedContainer(
@@ -536,13 +546,13 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                color: isSelected ? MiteruColors.danger.withOpacity(0.15) : isDisabled ? MiteruColors.ink.withOpacity(0.01) : MiteruColors.ink.withOpacity(0.04),
-                border: Border.all(color: isSelected ? MiteruColors.danger.withOpacity(0.4) : MiteruColors.ink.withOpacity(0.05)),
+                color: isSelected ? MiteruColors.danger.withValues(alpha: 0.15) : isDisabled ? MiteruColors.ink.withValues(alpha: 0.01) : MiteruColors.ink.withValues(alpha: 0.04),
+                border: Border.all(color: isSelected ? MiteruColors.danger.withValues(alpha: 0.4) : MiteruColors.ink.withValues(alpha: 0.05)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 14, color: isSelected ? MiteruColors.danger : (isDisabled ? Colors.white12 : chipColor.withOpacity(0.6))),
+                  Icon(icon, size: 14, color: isSelected ? MiteruColors.danger : (isDisabled ? Colors.white12 : chipColor.withValues(alpha: 0.6))),
                   const SizedBox(width: 5),
                   Text(name, style: TextStyle(color: isSelected ? MiteruColors.danger : (isDisabled ? Colors.white12 : MiteruColors.inkMuted), fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                 ],
@@ -569,37 +579,37 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: value ? color.withOpacity(0.08) : MiteruColors.ink.withOpacity(0.03),
-          border: Border.all(color: value ? color.withOpacity(0.25) : MiteruColors.ink.withOpacity(0.05)),
+          color: value ? color.withValues(alpha: 0.08) : MiteruColors.ink.withValues(alpha: 0.03),
+          border: Border.all(color: value ? color.withValues(alpha: 0.25) : MiteruColors.ink.withValues(alpha: 0.05)),
         ),
         child: Row(
           children: [
             Container(
               width: 32, height: 32,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: color.withOpacity(value ? 0.18 : 0.06)),
-              child: Icon(icon, color: color.withOpacity(value ? 1 : 0.4), size: 16),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: color.withValues(alpha: value ? 0.18 : 0.06)),
+              child: Icon(icon, color: color.withValues(alpha: value ? 1 : 0.4), size: 16),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(color: MiteruColors.ink.withOpacity(value ? 0.95 : 0.6), fontSize: 13, fontWeight: FontWeight.w600)),
-                  Text(subtitle, style: TextStyle(color: MiteruColors.ink.withOpacity(0.3), fontSize: 11)),
+                  Text(title, style: TextStyle(color: MiteruColors.ink.withValues(alpha: value ? 0.95 : 0.6), fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text(subtitle, style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.3), fontSize: 11)),
                 ],
               ),
             ),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 40, height: 22,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: value ? color : MiteruColors.ink.withOpacity(0.07)),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: value ? color : MiteruColors.ink.withValues(alpha: 0.07)),
               child: AnimatedAlign(
                 duration: const Duration(milliseconds: 200),
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   width: 17, height: 17,
                   margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: MiteruColors.ink, boxShadow: value ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 4)] : []),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: MiteruColors.ink, boxShadow: value ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 4)] : []),
                 ),
               ),
             ),
@@ -618,7 +628,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
           children: [
             const CircularProgressIndicator(color: MiteruColors.brandText, strokeWidth: 3),
             const SizedBox(height: 20),
-            Text('Mezclando gustos...', style: TextStyle(color: MiteruColors.ink.withOpacity(0.4), fontSize: 15)),
+            Text('Mezclando gustos...', style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.4), fontSize: 15)),
           ],
         ),
       );
@@ -635,16 +645,16 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
               children: [
                 Container(
                   width: 72, height: 72,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: MiteruColors.ink.withOpacity(0.04)),
-                  child: Icon(Icons.sentiment_neutral_rounded, size: 36, color: MiteruColors.ink.withOpacity(0.25)),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: MiteruColors.ink.withValues(alpha: 0.04)),
+                  child: Icon(Icons.sentiment_neutral_rounded, size: 36, color: MiteruColors.ink.withValues(alpha: 0.25)),
                 ),
                 const SizedBox(height: 20),
                 const Text('Sin coincidencias', style: TextStyle(color: MiteruColors.ink, fontSize: 22, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                Text('No encontramos animes con estas restricciones.\nIntenten ser menos estrictos.', style: TextStyle(color: MiteruColors.ink.withOpacity(0.45), fontSize: 14, height: 1.5), textAlign: TextAlign.center),
+                Text('No encontramos animes con estas restricciones.\nIntenten ser menos estrictos.', style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.45), fontSize: 14, height: 1.5), textAlign: TextAlign.center),
                 const SizedBox(height: 28),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: MiteruColors.ink.withOpacity(0.12)), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                  style: OutlinedButton.styleFrom(side: BorderSide(color: MiteruColors.ink.withValues(alpha: 0.12)), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                   icon: const Icon(Icons.refresh_rounded, color: MiteruColors.inkMuted, size: 16),
                   label: const Text('Intentar de nuevo', style: TextStyle(color: MiteruColors.inkMuted, fontSize: 13)),
                   onPressed: () {
@@ -683,7 +693,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                             child: const Text('Zona Segura', style: TextStyle(color: MiteruColors.ink, fontSize: 26, fontWeight: FontWeight.w800)),
                           ),
                           const SizedBox(height: 4),
-                          Text('Estos animes respetan los gustos de todos.', style: TextStyle(color: MiteruColors.ink.withOpacity(0.45), fontSize: 14)),
+                          Text('Estos animes respetan los gustos de todos.', style: TextStyle(color: MiteruColors.ink.withValues(alpha: 0.45), fontSize: 14)),
                         ],
                       ),
                     ),
@@ -760,7 +770,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                 });
                 
                 await Future.delayed(const Duration(seconds: 2));
-                if (dialogIsOpen && Navigator.canPop(context)) {
+                if (context.mounted && dialogIsOpen && Navigator.canPop(context)) {
                   Navigator.pop(context);
                 }
               }
@@ -776,8 +786,8 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
                   color: MiteruColors.bg100,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 24, spreadRadius: 5),
-                    BoxShadow(color: MiteruColors.brand.withOpacity(0.3), blurRadius: 20, spreadRadius: -5),
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 24, spreadRadius: 5),
+                    BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.3), blurRadius: 20, spreadRadius: -5),
                   ],
                 ),
                 child: Column(

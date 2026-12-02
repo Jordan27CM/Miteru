@@ -1,0 +1,33 @@
+# Comprueba cada push a main y cada pull request: análisis, tests y que la web compile.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.4
+          cache: true
+
+      # El archivo real está fuera de git; para comprobar basta una copia con valores ficticios.
+      - name: Configuración de Firebase para CI
+        run: cp .github/ci/firebase_options.dart lib/firebase_options.dart
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release

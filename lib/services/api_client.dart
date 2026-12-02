@@ -54,12 +54,13 @@ class ApiClient {
   static Future<http.Response> _fetch(String key, Uri url, Future<http.Response> Function() request) async {
     for (var attempt = 0;; attempt++) {
       await _waitTurn(url.host);
-      final res = await request().timeout(_timeout);
+      var res = await request().timeout(_timeout);
       final retryable = res.statusCode == 429 || res.statusCode >= 500;
       if (retryable && attempt < _maxRetries) {
         await Future.delayed(retryDelay(res.headers['retry-after'], attempt));
         continue;
       }
+      res = utf8Response(res);
       if (res.statusCode == 200) {
         if (_cache.length >= _cacheMax) _cache.remove(_cache.keys.first);
         _cache[key] = (DateTime.now(), res);
@@ -84,6 +85,15 @@ class ApiClient {
     final seconds = int.tryParse(retryAfter ?? '');
     if (seconds != null) return Duration(seconds: seconds.clamp(1, 30));
     return Duration(seconds: 1 << attempt);
+  }
+
+  /// Las tres APIs envían UTF-8, pero Kitsu no lo declara y `http` lo lee entonces como Latin-1
+  /// ("PokÃ©mon"). Se marca la respuesta como UTF-8 para que `body` salga bien.
+  static http.Response utf8Response(http.Response res) {
+    final type = res.headers['content-type'] ?? 'application/json';
+    if (type.toLowerCase().contains('charset')) return res;
+    return http.Response.bytes(res.bodyBytes, res.statusCode,
+        headers: {...res.headers, 'content-type': '$type; charset=utf-8'}, request: res.request);
   }
 
   static void clearCache() => _cache.clear();

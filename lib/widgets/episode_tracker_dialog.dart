@@ -6,7 +6,6 @@ import '../services/api_client.dart';
 import '../models/anime_model.dart';
 import '../services/firebase_service.dart';
 import '../services/anilist_service.dart';
-import '../screens/details_screen.dart';
 import '../services/error_reporter.dart';
 import '../widgets/episodes_modal.dart';
 
@@ -28,7 +27,6 @@ class EpisodeTrackerDialog extends StatefulWidget {
 
 class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
   Set<int> _localWatched = {};
-  bool _initialized = false;
   int? _realEpisodeCount;
   StreamSubscription<List<int>>? _watchedSubscription;
   int _currentOffset = 0;
@@ -41,7 +39,6 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
       if (mounted) {
         setState(() {
           _localWatched = watchedList.toSet();
-          _initialized = true;
         });
       }
     });

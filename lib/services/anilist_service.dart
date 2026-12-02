@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'api_client.dart';
 import 'error_reporter.dart';
+import 'text_clean.dart';
 import 'package:translator/translator.dart';
 import '../models/anime_model.dart';
 
@@ -156,7 +157,7 @@ class AniListService {
       variables['status'] = status;
     }
 
-    String filtersString = queryFilters.isNotEmpty ? ', ' + queryFilters.join(', ') : '';
+    String filtersString = queryFilters.isNotEmpty ? ', ${queryFilters.join(', ')}' : '';
     String variablesString = queryVariables.join(', ');
 
     final String gqlQuery = '''
@@ -235,8 +236,8 @@ class AniListService {
       variables['averageScoreGreater'] = averageScoreGreater;
     }
 
-    String filtersString = queryFilters.isNotEmpty ? ', ' + queryFilters.join(', ') : '';
-    String variablesString = queryVariables.isNotEmpty ? '(' + queryVariables.join(', ') + ')' : '';
+    String filtersString = queryFilters.isNotEmpty ? ', ${queryFilters.join(', ')}' : '';
+    String variablesString = queryVariables.isNotEmpty ? '(${queryVariables.join(', ')})' : '';
 
     final String gqlQuery = '''
       query$variablesString {
@@ -394,9 +395,9 @@ class AniListService {
           final attr = ep['attributes'];
           if (attr == null) continue;
           episodes.add({
-            'title': attr['canonicalTitle'],
+            'title': attr['canonicalTitle'] is String ? fixMojibake(attr['canonicalTitle']) : null,
             'thumbnail': attr['thumbnail']?['original'],
-            'synopsis': attr['synopsis'],
+            'synopsis': attr['synopsis'] is String ? cleanText(attr['synopsis']) : null,
             'number': attr['number'],
             'length': attr['length'],
           });
@@ -512,7 +513,7 @@ class AniListService {
 
         if (animeData['description'] != null) {
           try {
-            String cleanDesc = animeData['description'].replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '');
+            String cleanDesc = cleanText(animeData['description']);
             final translator = GoogleTranslator();
             final translation = await translator.translate(cleanDesc, to: 'es');
             animeData['description'] = translation.text; 
@@ -522,7 +523,7 @@ class AniListService {
         }
 
         // Los episodios ya no se cargan aquí para optimizar la velocidad.
-        // Se cargarán bajo demanda en EpisodesBottomSheet.
+        // Se cargarán bajo demanda en EpisodesModal.
         
         return Anime.fromJson(animeData);
       } else {

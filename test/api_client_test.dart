@@ -35,6 +35,13 @@ void main() {
     expect(calls, 2); // la segunda vez sale de la caché
   });
 
+  test('lee como UTF-8 las respuestas que no declaran codificación (Kitsu)', () {
+    final raw = http.Response.bytes(utf8.encode('{"t":"Pokémon 進撃"}'), 200,
+        headers: {'content-type': 'application/vnd.api+json'});
+    expect(raw.body, isNot(contains('Pokémon'))); // así llegaba antes
+    expect(ApiClient.utf8Response(raw).body, '{"t":"Pokémon 進撃"}');
+  });
+
   test('espera entre reintentos', () {
     expect(ApiClient.retryDelay('5', 0), const Duration(seconds: 5));
     expect(ApiClient.retryDelay('999', 0), const Duration(seconds: 30));

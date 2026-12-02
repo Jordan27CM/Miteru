@@ -1,3 +1,5 @@
+import '../services/text_clean.dart';
+
 class Anime {
   final int idMal;
   final String title;
@@ -188,7 +190,7 @@ class Anime {
 
     return Anime(
       idMal: json['idMal'] ?? 0,
-      title: json['title']['romaji'] ?? 'Título desconocido',
+      title: fixMojibake(json['title']['romaji'] ?? 'Título desconocido'),
       coverImage: json['coverImage']['large'] ?? '',
       bannerImage: json['bannerImage'],
       hexColor: json['coverImage']['color'] ?? '#311b92',

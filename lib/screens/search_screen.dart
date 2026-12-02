@@ -37,7 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isLoadingHub = true;
   
   // Filters
-  List<String> _selectedGenres = [];
+  final List<String> _selectedGenres = [];
   String? _selectedFormat;
   
   final List<String> _availableGenres = [
@@ -235,15 +235,18 @@ class _SearchScreenState extends State<SearchScreen> {
                           return FilterChip(
                             label: Text(g),
                             selected: isSelected,
-                            selectedColor: MiteruColors.brand.withOpacity(0.3),
+                            selectedColor: MiteruColors.brand.withValues(alpha: 0.3),
                             checkmarkColor: MiteruColors.brand,
-                            backgroundColor: MiteruColors.ink.withOpacity(0.05),
+                            backgroundColor: MiteruColors.ink.withValues(alpha: 0.05),
                             labelStyle: TextStyle(color: isSelected ? MiteruColors.brand : MiteruColors.inkMuted),
                             side: BorderSide(color: isSelected ? MiteruColors.brand : Colors.white10),
                             onSelected: (bool value) {
                               setModalState(() {
-                                if (value) _selectedGenres.add(g);
-                                else _selectedGenres.remove(g);
+                                if (value) {
+                                  _selectedGenres.add(g);
+                                } else {
+                                  _selectedGenres.remove(g);
+                                }
                               });
                             },
                           );
@@ -261,8 +264,8 @@ class _SearchScreenState extends State<SearchScreen> {
                       return ChoiceChip(
                         label: Text(f),
                         selected: isSelected,
-                        selectedColor: MiteruColors.brand.withOpacity(0.3),
-                        backgroundColor: MiteruColors.ink.withOpacity(0.05),
+                        selectedColor: MiteruColors.brand.withValues(alpha: 0.3),
+                        backgroundColor: MiteruColors.ink.withValues(alpha: 0.05),
                         labelStyle: TextStyle(color: isSelected ? MiteruColors.brand : MiteruColors.inkMuted),
                         side: BorderSide(color: isSelected ? MiteruColors.brand : Colors.white10),
                         onSelected: (bool value) {
@@ -316,9 +319,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: MiteruColors.ink.withOpacity(0.05),
+                        color: MiteruColors.ink.withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: MiteruColors.ink.withOpacity(0.1)),
+                        border: Border.all(color: MiteruColors.ink.withValues(alpha: 0.1)),
                       ),
                       child: Row(
                         children: [
@@ -515,8 +518,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: _searchHistory.map((query) {
                   return ActionChip(
                     label: Text(query, style: const TextStyle(color: MiteruColors.inkMuted)),
-                    backgroundColor: MiteruColors.ink.withOpacity(0.05),
-                    side: BorderSide(color: MiteruColors.ink.withOpacity(0.1)),
+                    backgroundColor: MiteruColors.ink.withValues(alpha: 0.05),
+                    side: BorderSide(color: MiteruColors.ink.withValues(alpha: 0.1)),
                     onPressed: () {
                       _searchController.text = query;
                       _onSearchChanged(query);
@@ -592,8 +595,8 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.only(right: 8),
       child: ActionChip(
         label: Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-        backgroundColor: color.withOpacity(0.1),
-        side: BorderSide(color: color.withOpacity(0.3)),
+        backgroundColor: color.withValues(alpha: 0.1),
+        side: BorderSide(color: color.withValues(alpha: 0.3)),
         onPressed: () {
           setState(() {
             _searchController.clear();
