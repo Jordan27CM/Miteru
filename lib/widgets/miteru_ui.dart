@@ -22,9 +22,10 @@ const double kCardTextHeight = 8 + 38 + 4 + 18;
 const double kCarouselCardWidth = 140;
 const double kCarouselHeight = kCarouselCardWidth * 1.5 + kCardTextHeight;
 
-/// Margen lateral para slivers: el mismo que ContentWidth (máx. 1280 centrado + pagePadding).
-double sideInset(double width) {
-  final pad = pagePadding(width);
+/// Margen lateral para slivers y listas horizontales: el mismo que ContentWidth (máx. 1280 centrado
+/// + pagePadding). [width] es el ancho del área; el margen depende del ancho de pantalla, como en ContentWidth.
+double sideInset(double width, {double? screenWidth}) {
+  final pad = pagePadding(screenWidth ?? width);
   final content = math.min(width, kContentMaxWidth) - 2 * pad;
   return (width - content) / 2;
 }

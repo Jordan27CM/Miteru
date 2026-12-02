@@ -307,54 +307,56 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           children: [
             // BARRA DE BÚSQUEDA FLOTANTE
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: MiteruColors.ink.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: MiteruColors.ink.withOpacity(0.1)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Icon(Icons.search_rounded, color: MiteruColors.inkFaint),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            focusNode: _focusNode,
-                            onChanged: _onSearchChanged,
-                            style: const TextStyle(color: MiteruColors.ink, fontSize: 16),
-                            decoration: const InputDecoration(
-                              hintText: 'Buscar animes, géneros...',
-                              hintStyle: TextStyle(color: Colors.white30),
-                              border: InputBorder.none,
+            ContentWidth(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: MiteruColors.ink.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: MiteruColors.ink.withOpacity(0.1)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: Icon(Icons.search_rounded, color: MiteruColors.inkFaint),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              focusNode: _focusNode,
+                              onChanged: _onSearchChanged,
+                              style: const TextStyle(color: MiteruColors.ink, fontSize: 16),
+                              decoration: const InputDecoration(
+                                hintText: 'Buscar animes, géneros...',
+                                hintStyle: TextStyle(color: Colors.white30),
+                                border: InputBorder.none,
+                              ),
                             ),
                           ),
-                        ),
-                        if (_searchController.text.isNotEmpty)
+                          if (_searchController.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.close, color: MiteruColors.inkFaint),
+                              onPressed: () {
+                                _searchController.clear();
+                                _onSearchChanged('');
+                              },
+                            ),
+                          Container(width: 1, height: 24, color: Colors.white24),
                           IconButton(
-                            icon: const Icon(Icons.close, color: MiteruColors.inkFaint),
-                            onPressed: () {
-                              _searchController.clear();
-                              _onSearchChanged('');
-                            },
+                            icon: Icon(
+                              _hasActiveFilters() ? Icons.filter_alt : Icons.filter_alt_outlined, 
+                              color: _hasActiveFilters() ? MiteruColors.brand : MiteruColors.inkFaint
+                            ),
+                            onPressed: _showFilterModal,
                           ),
-                        Container(width: 1, height: 24, color: Colors.white24),
-                        IconButton(
-                          icon: Icon(
-                            _hasActiveFilters() ? Icons.filter_alt : Icons.filter_alt_outlined, 
-                            color: _hasActiveFilters() ? MiteruColors.brand : MiteruColors.inkFaint
-                          ),
-                          onPressed: _showFilterModal,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -442,14 +444,14 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return LayoutBuilder(builder: (context, constraints) {
     final width = constraints.maxWidth;
-    final inset = sideInset(width);
+    final inset = sideInset(width, screenWidth: MediaQuery.sizeOf(context).width);
     return CustomScrollView(
       controller: _scrollController,
       physics: const BouncingScrollPhysics(),
       slivers: [
         if (isDiscovering)
           SliverToBoxAdapter(
-            child: _buildDiscoveryHeader(),
+            child: _buildDiscoveryHeader(inset),
           ),
         
         if (isDiscovering)
@@ -480,7 +482,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  Widget _buildDiscoveryHeader() {
+  /// [inset]: margen lateral para que las filas horizontales empiecen alineadas con la columna.
+  Widget _buildDiscoveryHeader(double inset) {
     if (_isLoadingHub) {
       return const SizedBox(
         height: 300,
@@ -493,8 +496,7 @@ class _SearchScreenState extends State<SearchScreen> {
       children: [
           // Historial
           if (_searchHistory.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ContentWidth(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -506,8 +508,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ContentWidth(
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -529,16 +530,13 @@ class _SearchScreenState extends State<SearchScreen> {
           ],
           
           // Categorías rápidas en un scroll horizontal
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text('Explorar', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
+          const ContentWidth(child: SectionHeader('Explorar')),
           const SizedBox(height: 12),
           SizedBox(
             height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: inset),
               children: [
                 _buildSmallCategoryChip('Acción', 'Action', Colors.redAccent),
                 _buildSmallCategoryChip('Romance', 'Romance', Colors.pinkAccent),
@@ -553,16 +551,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
           // Animes en Tendencia
           if (_trendingAnimes.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text('En Tendencia', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
+            const ContentWidth(child: SectionHeader('En Tendencia')),
             const SizedBox(height: 16),
             SizedBox(
               height: kCarouselHeight,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: inset),
                 itemCount: _trendingAnimes.length,
                 itemBuilder: (context, index) {
                   return _buildHorizontalAnimeCard(_trendingAnimes[index]);
@@ -574,16 +569,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
           // Mejor Valorados
           if (_topRatedAnimes.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text('Mejor Valorados', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
+            const ContentWidth(child: SectionHeader('Mejor Valorados')),
             const SizedBox(height: 16),
             SizedBox(
               height: kCarouselHeight,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: inset),
                 itemCount: _topRatedAnimes.length,
                 itemBuilder: (context, index) {
                   return _buildHorizontalAnimeCard(_topRatedAnimes[index]);

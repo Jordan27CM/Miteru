@@ -661,7 +661,7 @@ class _MatchScreenState extends State<MatchScreen> with SingleTickerProviderStat
 
     return LayoutBuilder(builder: (context, constraints) {
     final width = constraints.maxWidth;
-    final inset = sideInset(width);
+    final inset = sideInset(width, screenWidth: MediaQuery.sizeOf(context).width);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
