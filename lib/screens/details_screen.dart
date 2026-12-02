@@ -7,6 +7,7 @@ import '../services/anilist_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/episodes_modal.dart';
 import '../widgets/episode_tracker_dialog.dart';
+import '../widgets/miteru_ui.dart';
 
 class DetailsScreen extends StatelessWidget {
   final int idMal;
@@ -14,40 +15,9 @@ class DetailsScreen extends StatelessWidget {
 
   const DetailsScreen({super.key, required this.idMal, required this.initialHexColor});
 
-  Color _hexToColor(String code) {
-    if (code.isEmpty || !code.startsWith('#')) return MiteruColors.brand;
-    try {
-      return Color(int.parse(code.substring(1, 7), radix: 16) + 0xFF000000);
-    } catch (e) {
-      return MiteruColors.brand;
-    }
-  }
-
-  Widget _buildBadge(IconData icon, String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 14),
-          const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
-
-
   @override
   Widget build(BuildContext context) {
-    final defaultColor = _hexToColor(initialHexColor);
-    final isDesktop = MediaQuery.of(context).size.width >= 600;
+    final isDesktop = MediaQuery.sizeOf(context).width >= kBpDesktop;
 
     return Scaffold(
       backgroundColor: MiteruColors.bg000,
@@ -55,428 +25,107 @@ class DetailsScreen extends StatelessWidget {
         future: AniListService.getAnimeDetails(idMal),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator(color: defaultColor));
+            return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
           } else if (snapshot.hasError) {
             return Center(child: Text('Ups, algo falló: ${snapshot.error}', style: const TextStyle(color: MiteruColors.ink)));
           }
 
           final anime = snapshot.data!;
-          final dominantColor = _hexToColor(anime.hexColor);
-          final bannerUrl = anime.bannerImage ?? anime.coverImage;
           final cleanDesc = anime.description?.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '') ?? 'Sin sinopsis disponible.';
+          // El botón "Tráiler" baja hasta el reproductor de la página.
+          final trailerKey = GlobalKey();
+          void openEpisodes() => _openEpisodes(context, anime);
+          final VoidCallback? openTrailer = anime.trailerId == null
+              ? null
+              : () => Scrollable.ensureVisible(trailerKey.currentContext!, duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
+
+          final synopsis = _section('Sinopsis', _ExpandableSynopsis(text: cleanDesc));
+          final facts = _section('Ficha técnica', _buildFacts(anime));
+
+          final extras = <Widget>[
+            if (anime.tags != null && anime.tags!.isNotEmpty) ...[
+              _sectionTitle('Etiquetas'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: anime.tags!.map((tag) => Chip(
+                  label: Text(tag, style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                  visualDensity: VisualDensity.compact,
+                )).toList(),
+              ),
+              const SizedBox(height: 32),
+            ],
+            if (anime.trailerId != null) ...[
+              _sectionTitle('Tráiler', key: trailerKey),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: _TrailerPlayer(trailerId: anime.trailerId!),
+              ),
+              const SizedBox(height: 32),
+            ],
+            if (anime.characters != null && anime.characters!.isNotEmpty) ...[
+              _sectionTitle('Personajes principales'),
+              SizedBox(
+                height: 150,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: anime.characters!.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 16),
+                  itemBuilder: (context, index) {
+                    final char = anime.characters![index];
+                    return SizedBox(
+                      width: 88,
+                      child: Column(
+                        children: [
+                          ClipOval(
+                            child: Image.network(
+                              char['image']!,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 80, height: 80, color: MiteruColors.bg200,
+                                child: const Icon(Icons.person, color: MiteruColors.inkMuted),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            char['name']!,
+                            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12, fontWeight: FontWeight.w500),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 32),
+            ],
+            if (anime.relations != null && anime.relations!.isNotEmpty) ...[
+              _sectionTitle('Cronología y relacionados'),
+              _buildCarousel(context, anime.relations!, withRelation: true),
+              const SizedBox(height: 32),
+            ],
+            if (anime.recommendations != null && anime.recommendations!.isNotEmpty) ...[
+              _sectionTitle('Si te gustó este, te recomendamos'),
+              _buildCarousel(context, anime.recommendations!),
+            ],
+            const SizedBox(height: 60),
+          ];
 
           return SingleChildScrollView(
-            child: Stack(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Positioned(
-                  top: 0, left: 0, right: 0,
-                  height: 320,
-                  child: Image.network(bannerUrl, fit: BoxFit.cover),
-                ),
-                Positioned(
-                  top: 0, left: 0, right: 0,
-                  height: 322,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          MiteruColors.bg000, 
-                          MiteruColors.bg000.withOpacity(0.8), 
-                          Colors.transparent
-                        ],
-                        stops: const [0.0, 0.4, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: Colors.black45,
-                              child: IconButton(
-                                icon: const Icon(Icons.arrow_back, color: MiteruColors.ink),
-                                onPressed: () => Navigator.pop(context),
-                              ),
-                            ),
-                            StreamBuilder<bool>(
-                              stream: FirebaseService.isFavoriteStream(idMal),
-                              builder: (context, favSnapshot) {
-                                final isFav = favSnapshot.data ?? false;
-                                return CircleAvatar(
-                                  backgroundColor: Colors.black45,
-                                  child: IconButton(
-                                    icon: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? MiteruColors.brand : MiteruColors.ink),
-                                    onPressed: () async {
-                                      try {
-                                        if (isFav) {
-                                          await FirebaseService.removeFavorite(idMal);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Eliminado de Favoritos')));
-                                          }
-                                        } else {
-                                          await FirebaseService.addFavorite(idMal);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Añadido a Favoritos', style: TextStyle(color: MiteruColors.ink)), backgroundColor: MiteruColors.success));
-                                          }
-                                        }
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: MiteruColors.danger));
-                                        }
-                                      }
-                                    },
-                                  ),
-                                );
-                              }
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    
-                    SizedBox(height: isDesktop ? 100 : 180),
-                    
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: isDesktop 
-                          ? _buildDesktopHeader(context, anime, dominantColor) 
-                          : _buildMobileHeader(context, anime, dominantColor),
-                    ),
-                    
-                    const SizedBox(height: 32),
-                    
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // ESTADÍSTICAS PRINCIPALES LIMPIAS
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              Expanded(child: _buildStatColumn(Icons.star_rounded, MiteruColors.score, anime.averageScore != null ? '${anime.averageScore}%' : 'N/A', 'Puntuación')),
-                              Expanded(child: _buildStatColumn(Icons.tv_rounded, MiteruColors.brand, anime.episodes != null ? '${anime.episodes}' : 'TBA', 'Episodios')),
-                              Expanded(child: _buildStatColumn(Icons.info_outline_rounded, MiteruColors.success, _translateStatus(anime.status), 'Estado')),
-                            ],
-                          ),
-                          const SizedBox(height: 32),
-
-                          // TEMPORIZADOR
-                          if (anime.nextEpisodeTime != null)
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(16),
-                              margin: const EdgeInsets.only(bottom: 24),
-                              decoration: BoxDecoration(
-                                color: dominantColor.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: dominantColor.withOpacity(0.5)),
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(Icons.timer, color: MiteruColors.inkMuted),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Próximo episodio en ${_formatTimeUntil(anime.nextEpisodeTime!)}',
-                                    style: const TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                          // GÉNEROS
-                          if (anime.genres != null && anime.genres!.isNotEmpty) ...[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: anime.genres!.map((genre) => Chip(
-                                label: Text(genre, style: const TextStyle(color: MiteruColors.ink, fontSize: 12, fontWeight: FontWeight.w600)),
-                                backgroundColor: dominantColor.withOpacity(0.2),
-                                side: BorderSide(color: dominantColor.withOpacity(0.5), width: 1),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                              )).toList(),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
-
-                          // REPRODUCTOR DE TRÁILER INTEGRADO
-                          if (anime.trailerId != null) ...[
-                            const Text('Tráiler', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 12),
-                            _TrailerPlayer(trailerId: anime.trailerId!),
-                            const SizedBox(height: 32),
-                          ],
-
-                          // SINOPSIS
-                          const Text('Sinopsis', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 12),
-                          _ExpandableSynopsis(text: cleanDesc),
-                          const SizedBox(height: 32),
-
-                          // FICHA TÉCNICA
-                          const Text('Ficha Técnica', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              if (anime.popularityRank != null)
-                                _buildInfoChip(Icons.emoji_events_rounded, 'Top #${anime.popularityRank} Popular', color: MiteruColors.score),
-                              _buildInfoChip(Icons.video_library_rounded, anime.format ?? 'Desconocido'),
-                              if (anime.seasonYear != null)
-                                _buildInfoChip(Icons.calendar_month_rounded, '${anime.season ?? ""} ${anime.seasonYear}'),
-                              if (anime.studio != null) 
-                                _buildInfoChip(Icons.business_rounded, anime.studio!),
-                              if (anime.isAdult == true)
-                                _buildInfoChip(Icons.warning_rounded, '18+ Adulto', color: MiteruColors.danger),
-                              if (anime.isAdult == false)
-                                _buildInfoChip(Icons.child_care_rounded, '13+ Adolescentes'),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          if (anime.director != null) ...[
-                            Text('Director: ${anime.director}', style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14)),
-                            const SizedBox(height: 4),
-                          ],
-                          if (anime.musician != null) ...[
-                            Text('Música: ${anime.musician}', style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14)),
-                            const SizedBox(height: 4),
-                          ],
-                          const SizedBox(height: 32),
-
-                          // TAGS (Etiquetas)
-                          if (anime.tags != null && anime.tags!.isNotEmpty) ...[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: anime.tags!.map((tag) => Chip(
-                                label: Text(tag, style: TextStyle(color: dominantColor, fontSize: 11, fontWeight: FontWeight.w600)),
-                                backgroundColor: dominantColor.withOpacity(0.1),
-                                side: BorderSide(color: dominantColor.withOpacity(0.3), width: 1),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                padding: EdgeInsets.zero,
-                              )).toList(),
-                            ),
-                            const SizedBox(height: 32),
-                          ],
-
-                          // BOTÓN DE EPISODIOS OFICIALES
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (_) => Dialog(
-                                    backgroundColor: Colors.transparent,
-                                    insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 800),
-                                      child: EpisodesModal(idMal: anime.idMal, anime: anime),
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.video_library_rounded, color: MiteruColors.ink),
-                              label: const Text('Ver Lista de Episodios', style: TextStyle(color: MiteruColors.ink, fontSize: 16, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: dominantColor,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                elevation: 8,
-                                shadowColor: dominantColor.withOpacity(0.5),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 32),
-
-                          // PERSONAJES
-                          if (anime.characters != null && anime.characters!.isNotEmpty) ...[
-                            const Text('Personajes Principales', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 160,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: anime.characters!.length,
-                                itemBuilder: (context, index) {
-                                  final char = anime.characters![index];
-                                  return Container(
-                                    width: 100,
-                                    margin: const EdgeInsets.only(right: 16),
-                                    child: Column(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(50),
-                                          child: Image.network(
-                                            char['image']!,
-                                            width: 80,
-                                            height: 80,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) => Container(
-                                              width: 80, height: 80, color: MiteruColors.bg200,
-                                              child: const Icon(Icons.person, color: MiteruColors.ink),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          char['name']!,
-                                          style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                          ],
-
-                          // CRONOLOGÍA / RELACIONES
-                          if (anime.relations != null && anime.relations!.isNotEmpty) ...[
-                            const Text('Animes Relacionados', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 250,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: anime.relations!.length,
-                                itemBuilder: (context, index) {
-                                  final rel = anime.relations![index];
-                                  final type = rel['relationType'];
-                                  final label = _translateRelationType(type);
-                                  
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => DetailsScreen(
-                                            idMal: rel['idMal'],
-                                            initialHexColor: rel['hexColor'],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width: 120,
-                                      margin: const EdgeInsets.only(right: 16),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Image.network(
-                                              rel['coverImage']!,
-                                              width: 120,
-                                              height: 160,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error, stackTrace) => Container(
-                                                width: 120, height: 160, color: MiteruColors.bg200,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: dominantColor,
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: Text(label, style: const TextStyle(color: MiteruColors.ink, fontSize: 10, fontWeight: FontWeight.bold)),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            rel['title']!,
-                                            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                          ],
-
-                          // RECOMENDACIONES
-                          if (anime.recommendations != null && anime.recommendations!.isNotEmpty) ...[
-                            const Text('Si te gustó este, te recomendamos:', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 220, // Aumentado para evitar overflow con títulos de 2 líneas
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: anime.recommendations!.length,
-                                itemBuilder: (context, index) {
-                                  final rec = anime.recommendations![index];
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => DetailsScreen(
-                                            idMal: rec['idMal'],
-                                            initialHexColor: rec['hexColor'],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width: 120,
-                                      margin: const EdgeInsets.only(right: 16),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Image.network(
-                                              rec['coverImage']!,
-                                              width: 120,
-                                              height: 160,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error, stackTrace) => Container(
-                                                width: 120, height: 160, color: MiteruColors.bg200,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            rec['title']!,
-                                            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 60), 
-                        ],
-                      ),
-                    ),
-                  ],
+                _buildBanner(context, anime, isDesktop ? 280 : 220),
+                ContentWidth(
+                  child: isDesktop
+                      ? _buildDesktopBody(context, anime, openEpisodes, openTrailer, synopsis, facts, extras)
+                      : _buildMobileBody(context, anime, openEpisodes, openTrailer, synopsis, facts, extras),
                 ),
               ],
             ),
@@ -485,6 +134,378 @@ class DetailsScreen extends StatelessWidget {
       ),
     );
   }
+
+  // ---------- Estructura ----------
+
+  Widget _buildMobileBody(BuildContext context, Anime anime, VoidCallback openEpisodes, VoidCallback? openTrailer,
+      Widget synopsis, Widget facts, List<Widget> extras) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SizedBox(width: 104, child: _poster(anime)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(anime.title, style: miteruDisplay(fontSize: 22)),
+                  const SizedBox(height: 8),
+                  _buildMetaRow(anime, long: false),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _buildAddButton(context, anime),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(onPressed: openEpisodes, icon: const Icon(Icons.video_library_rounded, size: 18), label: const Text('Episodios')),
+            ),
+            if (openTrailer != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(onPressed: openTrailer, icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Tráiler')),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 20),
+        ..._buildAiringAndGenres(anime),
+        synopsis,
+        facts,
+        ...extras,
+      ],
+    );
+  }
+
+  Widget _buildDesktopBody(BuildContext context, Anime anime, VoidCallback openEpisodes, VoidCallback? openTrailer,
+      Widget synopsis, Widget facts, List<Widget> extras) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 240,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _poster(anime),
+              const SizedBox(height: 16),
+              _buildAddButton(context, anime),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(onPressed: openEpisodes, icon: const Icon(Icons.video_library_rounded, size: 18), label: const Text('Ver episodios')),
+              if (openTrailer != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(onPressed: openTrailer, icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Ver tráiler')),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 40),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(anime.title, style: miteruDisplay(fontSize: 34)),
+              const SizedBox(height: 12),
+              _buildMetaRow(anime, long: true),
+              const SizedBox(height: 20),
+              ..._buildAiringAndGenres(anime),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: synopsis),
+                  const SizedBox(width: 40),
+                  Expanded(flex: 2, child: facts),
+                ],
+              ),
+              ...extras,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------- Piezas ----------
+
+  Widget _buildBanner(BuildContext context, Anime anime, double height) {
+    final bannerUrl = anime.bannerImage ?? anime.coverImage;
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(color: MiteruColors.bg200),
+          if (bannerUrl.isNotEmpty) Image.network(bannerUrl, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [MiteruColors.bg000, Color(0x660F0D0C), Color(0x330F0D0C)],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _circleButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Volver',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  StreamBuilder<bool>(
+                    stream: FirebaseService.isFavoriteStream(idMal),
+                    builder: (context, favSnapshot) {
+                      final isFav = favSnapshot.data ?? false;
+                      return _circleButton(
+                        icon: isFav ? Icons.favorite : Icons.favorite_border,
+                        color: isFav ? MiteruColors.brand : MiteruColors.onScrim,
+                        tooltip: isFav ? 'Quitar de favoritos' : 'Añadir a favoritos',
+                        onPressed: () async {
+                          try {
+                            if (isFav) {
+                              await FirebaseService.removeFavorite(idMal);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Eliminado de Favoritos')));
+                              }
+                            } else {
+                              await FirebaseService.addFavorite(idMal);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Añadido a Favoritos', style: TextStyle(color: MiteruColors.onBrand)), backgroundColor: MiteruColors.success));
+                              }
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: MiteruColors.danger));
+                            }
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circleButton({required IconData icon, required String tooltip, required VoidCallback onPressed, Color color = MiteruColors.onScrim}) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, color: color),
+      style: IconButton.styleFrom(backgroundColor: MiteruColors.scrim, minimumSize: const Size(44, 44)),
+    );
+  }
+
+  Widget _poster(Anime anime) {
+    return AspectRatio(
+      aspectRatio: 2 / 3,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          color: MiteruColors.bg200,
+          child: anime.coverImage.isEmpty
+              ? null
+              : Image.network(anime.coverImage, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+        ),
+      ),
+    );
+  }
+
+  /// Nota + "año · episodios · estudio" (y estado en escritorio).
+  Widget _buildMetaRow(Anime anime, {required bool long}) {
+    final meta = [
+      if (anime.seasonYear != null) '${anime.seasonYear}',
+      if (anime.episodes != null) long ? '${anime.episodes} episodios' : '${anime.episodes} ep.',
+      if (anime.studio != null) anime.studio!,
+      if (long && anime.status != null) _capitalize(_translateStatus(anime.status)),
+    ].join(' · ');
+    return Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ScoreBadge(anime.averageScore),
+        if (meta.isNotEmpty) Text(meta, style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14, fontWeight: FontWeight.w500)),
+      ],
+    );
+  }
+
+  List<Widget> _buildAiringAndGenres(Anime anime) {
+    return [
+      if (anime.nextEpisodeTime != null) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: MiteruColors.brandSoft, borderRadius: BorderRadius.circular(10)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.timer_outlined, color: MiteruColors.brandText, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Próximo episodio en ${_formatTimeUntil(anime.nextEpisodeTime!)}',
+                  style: const TextStyle(color: MiteruColors.brandText, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (anime.genres != null && anime.genres!.isNotEmpty) ...[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: anime.genres!.map((genre) => Chip(
+            label: Text(genre, style: const TextStyle(color: MiteruColors.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+          )).toList(),
+        ),
+        const SizedBox(height: 28),
+      ],
+    ];
+  }
+
+  Widget _sectionTitle(String title, {Key? key}) => Padding(
+        key: key,
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(title, style: const TextStyle(color: MiteruColors.ink, fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700)),
+      );
+
+  Widget _section(String title, Widget child) => Padding(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_sectionTitle(title), child]),
+      );
+
+  /// Ficha técnica en tabla de dos columnas (etiqueta / valor).
+  Widget _buildFacts(Anime anime) {
+    final rows = <(String, String)>[
+      ('Formato', anime.format ?? 'Desconocido'),
+      if (anime.seasonYear != null) ('Temporada', '${_translateSeason(anime.season)} ${anime.seasonYear}'.trim()),
+      ('Estado', _capitalize(_translateStatus(anime.status))),
+      ('Episodios', anime.episodes != null ? '${anime.episodes}' : 'TBA'),
+      if (anime.averageScore != null) ('Puntuación', '${anime.averageScore}%'),
+      if (anime.studio != null) ('Estudio', anime.studio!),
+      if (anime.director != null) ('Director', anime.director!),
+      if (anime.musician != null) ('Música', anime.musician!),
+      if (anime.popularityRank != null) ('Popularidad', 'Top #${anime.popularityRank}'),
+      if (anime.isAdult != null) ('Clasificación', anime.isAdult! ? '18+ Adulto' : '13+ Adolescentes'),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: MiteruColors.bg100,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: MiteruColors.line),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                border: i == 0 ? null : const Border(top: BorderSide(color: MiteruColors.line)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 110,
+                    child: Text(rows[i].$1, style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14, fontWeight: FontWeight.w500)),
+                  ),
+                  Expanded(
+                    child: Text(
+                      rows[i].$2,
+                      style: TextStyle(
+                        color: rows[i].$2 == '18+ Adulto' ? MiteruColors.danger : MiteruColors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Carrusel de relacionados/recomendados con la tarjeta compartida.
+  Widget _buildCarousel(BuildContext context, List<dynamic> items, {bool withRelation = false}) {
+    return SizedBox(
+      height: kCarouselHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return SizedBox(
+            width: kCarouselCardWidth,
+            child: AnimeCard(
+              anime: Anime(
+                idMal: item['idMal'],
+                title: item['title'] ?? '',
+                coverImage: item['coverImage'] ?? '',
+                hexColor: item['hexColor'] ?? '',
+              ),
+              badge: withRelation ? _relationBadge(_translateRelationType(item['relationType'])) : null,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => DetailsScreen(idMal: item['idMal'], initialHexColor: item['hexColor'] ?? '')),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _relationBadge(String label) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(color: MiteruColors.scrim, borderRadius: BorderRadius.circular(6)),
+        child: Text(label, style: const TextStyle(color: MiteruColors.onScrim, fontSize: 10, fontWeight: FontWeight.w700)),
+      );
+
+  void _openEpisodes(BuildContext context, Anime anime) {
+    showDialog(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 800),
+          child: EpisodesModal(idMal: anime.idMal, anime: anime),
+        ),
+      ),
+    );
+  }
+
+  String _capitalize(String s) => s.isEmpty ? s : s[0] + s.substring(1).toLowerCase();
+
+  String _translateSeason(String? season) => switch (season?.toUpperCase()) {
+        'WINTER' => 'Invierno',
+        'SPRING' => 'Primavera',
+        'SUMMER' => 'Verano',
+        'FALL' => 'Otoño',
+        _ => season ?? '',
+      };
 
   String _formatTimeUntil(int seconds) {
     final days = seconds ~/ 86400;
@@ -519,99 +540,7 @@ class DetailsScreen extends StatelessWidget {
     }
   }
 
-  Widget _buildInfoChip(IconData icon, String text, {Color color = MiteruColors.inkMuted}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: MiteruColors.ink.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 16),
-          const SizedBox(width: 8),
-          Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDesktopHeader(BuildContext context, Anime anime, Color dominantColor) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Container(
-          margin: const EdgeInsets.only(left: 70),
-          width: 160,
-          height: 240,
-          decoration: _posterDecoration(dominantColor),
-          child: _posterImage(anime.coverImage),
-        ),
-        const SizedBox(width: 32),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                anime.title,
-                style: miteruDisplay(fontSize: 32),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: _buildAddButton(context, anime, dominantColor),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMobileHeader(BuildContext context, Anime anime, Color dominantColor) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Center(
-          child: Container(
-            width: 160,
-            height: 240,
-            decoration: _posterDecoration(dominantColor),
-            child: _posterImage(anime.coverImage),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          anime.title,
-          textAlign: TextAlign.center,
-          style: miteruDisplay(fontSize: 26),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          child: _buildAddButton(context, anime, dominantColor),
-        ),
-      ],
-    );
-  }
-
-  BoxDecoration _posterDecoration(Color color) {
-    return BoxDecoration(
-      borderRadius: BorderRadius.circular(12),
-      boxShadow: [BoxShadow(color: color.withOpacity(0.6), blurRadius: 15, offset: const Offset(0, 8))],
-    );
-  }
-
-  Widget _posterImage(String url) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Image.network(url, fit: BoxFit.cover),
-    );
-  }
-
-  Widget _buildAddButton(BuildContext context, Anime anime, Color color) {
+  Widget _buildAddButton(BuildContext context, Anime anime) {
     return StreamBuilder<String?>(
       stream: FirebaseService.favoriteStatusStream(anime.idMal),
       builder: (context, snapshot) {
@@ -620,25 +549,29 @@ class DetailsScreen extends StatelessWidget {
         
         String label = 'Añadir a Mi Lista';
         IconData icon = Icons.bookmark_add_rounded;
-        Color btnColor = color;
+        Color btnColor = MiteruColors.brand;
+        Color fgColor = MiteruColors.onBrand;
         
         if (isInList) {
           switch (status) {
             case 'watching':
               label = 'Viendo';
               icon = Icons.play_circle_outline_rounded;
-              btnColor = MiteruColors.brand;
+              btnColor = MiteruColors.brandSoft;
+              fgColor = MiteruColors.brandText;
               break;
             case 'completed':
               label = 'Completado';
               icon = Icons.check_circle_outline_rounded;
               btnColor = MiteruColors.success;
+              fgColor = MiteruColors.onBrand;
               break;
             case 'to_watch':
             default:
               label = 'Por ver';
               icon = Icons.bookmark_added_rounded;
-              btnColor = MiteruColors.lineStrong;
+              btnColor = MiteruColors.bg200;
+              fgColor = MiteruColors.ink;
               break;
           }
         }
@@ -666,24 +599,17 @@ class DetailsScreen extends StatelessWidget {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: btnColor,
-                  foregroundColor: MiteruColors.ink,
+                  foregroundColor: fgColor,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: MiteruColors.ink.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white24),
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.checklist_rounded, color: MiteruColors.ink),
-                tooltip: 'Rastreador de Episodios',
-                onPressed: () => EpisodeTrackerDialog.show(context, anime),
-              ),
+            IconButton.outlined(
+              icon: const Icon(Icons.checklist_rounded, color: MiteruColors.ink),
+              tooltip: 'Rastreador de Episodios',
+              style: IconButton.styleFrom(side: const BorderSide(color: MiteruColors.lineStrong), minimumSize: const Size(48, 48)),
+              onPressed: () => EpisodeTrackerDialog.show(context, anime),
             ),
           ],
         );
@@ -750,30 +676,6 @@ class DetailsScreen extends StatelessWidget {
           await FirebaseService.addFavorite(idMal, status: value);
         },
       ),
-    );
-  }
-
-  Widget _buildStatColumn(IconData icon, Color iconColor, String value, String label) {
-    return Column(
-      children: [
-        Icon(icon, color: iconColor, size: 28),
-        const SizedBox(height: 8),
-        Text(
-          value, 
-          style: const TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold, fontSize: 16),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label, 
-          style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 13, fontWeight: FontWeight.w600),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
     );
   }
 }
