@@ -32,10 +32,24 @@ class FirebaseService {
     await _auth.signOut();
     // Cerramos sesión también en Google para que no recuerde la cuenta obligatoriamente
     try {
-      if (!kIsWeb) await GoogleSignIn().signOut();
+      if (!kIsWeb) await _signOutGoogle();
     } catch (e) {
       // Ignorar errores al cerrar sesión en Google si no estaba usando Google
     }
+  }
+
+  /// ID de cliente web de OAuth (público): en Android, Google solo entrega el idToken que necesita
+  /// Firebase si se indica este ID. Viene de google-services.json (oauth_client de tipo 3).
+  static const _googleWebClientId = '863783695790-js1lej8mcvt03vfil7ddd7sq85f0oem5.apps.googleusercontent.com';
+  static Future<void>? _googleInit;
+
+  /// google_sign_in 7 exige inicializarse una sola vez antes de usarlo.
+  static Future<void> _initGoogle() =>
+      _googleInit ??= GoogleSignIn.instance.initialize(serverClientId: _googleWebClientId);
+
+  static Future<void> _signOutGoogle() async {
+    await _initGoogle();
+    await GoogleSignIn.instance.signOut();
   }
 
   /// Iniciar sesión con Google. Si hay un invitado, su cuenta se vincula a Google y conserva la lista;
@@ -56,19 +70,10 @@ class FirebaseService {
               () => existing != null ? _auth.signInWithCredential(existing) : _auth.signInWithPopup(googleProvider));
         }
       } else {
-        // En móviles usamos el SDK nativo de Google
-        final GoogleSignIn googleSignIn = GoogleSignIn();
-        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-
-        if (googleUser == null) {
-          throw Exception('Inicio de sesión con Google cancelado.');
-        }
-
-        final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-        final AuthCredential credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
+        // En móviles usamos el SDK nativo de Google; a Firebase le basta el idToken.
+        await _initGoogle();
+        final googleUser = await GoogleSignIn.instance.authenticate();
+        final credential = GoogleAuthProvider.credential(idToken: googleUser.authentication.idToken);
 
         if (guest == null) return (await _auth.signInWithCredential(credential)).user;
         try {
@@ -80,6 +85,12 @@ class FirebaseService {
       }
     } on FirebaseAuthException catch (e) {
       throw Exception(_handleAuthError(e.code));
+    } on GoogleSignInException catch (e, st) {
+      if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) {
+        throw Exception(_handleAuthError('popup-closed-by-user'));
+      }
+      reportError(e, st, reason: 'Inicio con Google');
+      throw Exception('No se pudo iniciar sesión con Google. Inténtalo de nuevo.');
     } catch (e, st) {
       reportError(e, st, reason: 'Inicio con Google');
       throw Exception(e.toString().replaceAll('Exception: ', ''));
@@ -123,7 +134,7 @@ class FirebaseService {
       await _auth.signOut();
     }
     try {
-      if (!kIsWeb) await GoogleSignIn().signOut();
+      if (!kIsWeb) await _signOutGoogle();
     } catch (_) {}
   }
 
@@ -202,18 +213,6 @@ class FirebaseService {
     });
   }
 
-  static Future<List<int>> getFavoriteIds() async {
-    final ref = _userFavoritesRef();
-    if (ref == null) return [];
-    
-    final snapshot = await ref.get();
-    if (snapshot.exists) {
-      final data = snapshot.value as Map<dynamic, dynamic>;
-      return data.keys.map((k) => int.parse(k.toString())).toList();
-    }
-    return [];
-  }
-
   static Future<Map<int, String>> getMyList() async {
     final ref = _userFavoritesRef();
     if (ref == null) return {};
@@ -263,26 +262,10 @@ class FirebaseService {
     return _db.ref('users/${user.uid}/watched/$idMal');
   }
 
-  static Future<void> addWatchedEpisode(int idMal, int episodeNumber) async {
-    final user = await _ensureUser();
-    await _db.ref('users/${user.uid}/watched/$idMal/$episodeNumber').set(true);
-  }
-
   static Future<void> removeWatchedEpisode(int idMal, int episodeNumber) async {
     final ref = _userWatchedRef(idMal);
     if (ref == null) throw Exception('Debes iniciar sesión para borrar tu progreso.');
     await ref.child(episodeNumber.toString()).remove();
-  }
-
-  static Future<List<int>> getWatchedEpisodes(int idMal) async {
-    final ref = _userWatchedRef(idMal);
-    if (ref == null) return [];
-    
-    final snapshot = await ref.get();
-    if (snapshot.exists) {
-      return watchedFrom(snapshot.value);
-    }
-    return [];
   }
 
   static Stream<List<int>> getWatchedEpisodesStream(int idMal) {

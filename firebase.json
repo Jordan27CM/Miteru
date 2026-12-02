@@ -14,9 +14,7 @@
           "configurations": {
             "android": "1:863783695790:android:30fd52da4348a80abc843f",
             "ios": "1:863783695790:ios:9ebcdfc3b6fc6f7fbc843f",
-            "macos": "1:863783695790:ios:88d28d163188628abc843f",
-            "web": "1:863783695790:web:298aa08143ef67f9bc843f",
-            "windows": "1:863783695790:web:c9707eb2c6a62724bc843f"
+            "web": "1:863783695790:web:298aa08143ef67f9bc843f"
           }
         }
       }
