@@ -125,6 +125,19 @@ class FirebaseService {
     } catch (_) {}
   }
 
+  /// Fecha de nacimiento declarada. Se guarda una sola vez: las reglas de la base de datos no dejan cambiarla.
+  static Future<DateTime?> getBirthDate() async {
+    final user = currentUser;
+    if (user == null) return null;
+    final value = (await _db.ref('users/${user.uid}/birthDate').get()).value;
+    return value is String ? DateTime.tryParse(value) : null;
+  }
+
+  static Future<void> setBirthDate(DateTime date) async {
+    final user = await _ensureUser();
+    await _db.ref('users/${user.uid}/birthDate').set(date.toIso8601String().substring(0, 10));
+  }
+
   static Future<void> updateDisplayName(String name) async {
     await currentUser?.updateDisplayName(name);
   }

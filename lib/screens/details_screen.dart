@@ -9,6 +9,8 @@ import '../services/firebase_service.dart';
 import '../widgets/episodes_modal.dart';
 import '../widgets/episode_tracker_dialog.dart';
 import '../widgets/miteru_ui.dart';
+import '../widgets/age_gate.dart';
+import '../services/age_rating.dart';
 
 class DetailsScreen extends StatefulWidget {
   final int idMal;
@@ -24,6 +26,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   // Se piden una sola vez: build se repite al cambiar el tamaño de la ventana.
   late final Future<Anime> _animeFuture = AniListService.getAnimeDetails(widget.idMal);
   final _trailerKey = GlobalKey();
+  bool _ageOk = false;
 
   int get idMal => widget.idMal;
 
@@ -64,6 +67,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
           }
 
           final anime = snapshot.data!;
+          final minAge = minAgeFor(isAdult: anime.isAdult ?? false, rating: anime.ageRating, genres: anime.genres);
+          if (minAge != 0 && !_ageOk) return AgeGate(minAge: minAge, onAllowed: () => setState(() => _ageOk = true));
           final cleanDesc = anime.description?.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '') ?? 'Sin sinopsis disponible.';
           // El botón "Tráiler" baja hasta el reproductor de la página.
           final trailerKey = _trailerKey;
@@ -93,6 +98,22 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: _TrailerPlayer(trailerId: anime.trailerId!),
+              ),
+              const SizedBox(height: 8),
+              // Exigido por las políticas de YouTube para reproductores incrustados.
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Reproducido por YouTube:', style: TextStyle(color: MiteruColors.inkFaint, fontSize: 12)),
+                  TextButton(
+                    onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/t/terms')),
+                    child: const Text('Términos de YouTube', style: TextStyle(fontSize: 12)),
+                  ),
+                  TextButton(
+                    onPressed: () => launchUrl(Uri.parse('https://policies.google.com/privacy')),
+                    child: const Text('Privacidad de Google', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
               ),
               const SizedBox(height: 32),
             ],
@@ -439,7 +460,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
       if (anime.director != null) ('Director', anime.director!),
       if (anime.musician != null) ('Música', anime.musician!),
       if (anime.popularityRank != null) ('Popularidad', 'Top #${anime.popularityRank}'),
-      if (anime.isAdult != null) ('Clasificación', anime.isAdult! ? '18+ Adulto' : '13+ Adolescentes'),
+      if (ratingLabel(isAdult: anime.isAdult ?? false, rating: anime.ageRating) case final label?) ('Clasificación', label),
     ];
     return Container(
       decoration: BoxDecoration(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Tokens del sistema de diseño Miteru (tema oscuro).
 class MiteruColors {
@@ -24,11 +23,11 @@ class MiteruColors {
 
 /// Shippori Mincho B1 para títulos de serie y la marca.
 TextStyle miteruDisplay({double fontSize = 28, Color color = MiteruColors.ink}) =>
-    GoogleFonts.shipporiMinchoB1(fontSize: fontSize, fontWeight: FontWeight.w700, color: color);
+    TextStyle(fontFamily: 'ShipporiMinchoB1', fontSize: fontSize, fontWeight: FontWeight.w700, color: color);
 
 ThemeData miteruTheme() {
   const pill = StadiumBorder();
-  final base = ThemeData(useMaterial3: true, brightness: Brightness.dark);
+  final base = ThemeData(useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Manrope');
   return base.copyWith(
     scaffoldBackgroundColor: MiteruColors.bg000,
     canvasColor: MiteruColors.bg000,
@@ -43,7 +42,8 @@ ThemeData miteruTheme() {
       outline: MiteruColors.lineStrong,
       outlineVariant: MiteruColors.line,
     ),
-    textTheme: GoogleFonts.manropeTextTheme(base.textTheme).apply(
+    textTheme: base.textTheme.apply(
+      fontFamily: 'Manrope',
       bodyColor: MiteruColors.ink,
       displayColor: MiteruColors.ink,
     ),
@@ -105,7 +105,7 @@ ThemeData miteruTheme() {
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
             color: s.contains(WidgetState.selected) ? MiteruColors.brandText : MiteruColors.inkMuted,
           )),
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => GoogleFonts.manrope(
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontFamily: 'Manrope', 
             fontSize: 11,
             fontWeight: FontWeight.w700,
             color: s.contains(WidgetState.selected) ? MiteruColors.brandText : MiteruColors.inkMuted,
@@ -116,8 +116,8 @@ ThemeData miteruTheme() {
       indicatorColor: MiteruColors.bg200,
       selectedIconTheme: const IconThemeData(color: MiteruColors.ink),
       unselectedIconTheme: const IconThemeData(color: MiteruColors.inkMuted),
-      selectedLabelTextStyle: GoogleFonts.manrope(color: MiteruColors.ink, fontWeight: FontWeight.w600),
-      unselectedLabelTextStyle: GoogleFonts.manrope(color: MiteruColors.inkMuted),
+      selectedLabelTextStyle: TextStyle(fontFamily: 'Manrope', color: MiteruColors.ink, fontWeight: FontWeight.w600),
+      unselectedLabelTextStyle: TextStyle(fontFamily: 'Manrope', color: MiteruColors.inkMuted),
     ),
   );
 }

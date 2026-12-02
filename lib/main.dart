@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'firebase_options.dart';
 import 'screens/landing_screen.dart';
 import 'theme/miteru_theme.dart';
@@ -16,6 +18,12 @@ void main() async {
   if (kIsWeb && recaptchaKey.isNotEmpty) {
     await FirebaseAppCheck.instance.activate(providerWeb: ReCaptchaV3Provider(recaptchaKey));
   }
+  // Las fuentes van incluidas en la app; su licencia OFL aparece en Perfil › Licencias.
+  LicenseRegistry.addLicense(() async* {
+    for (final (font, file) in const [('Manrope', 'OFL-Manrope.txt'), ('Shippori Mincho B1', 'OFL-ShipporiMinchoB1.txt')]) {
+      yield LicenseEntryWithLineBreaks([font], await rootBundle.loadString('assets/fonts/$file'));
+    }
+  });
   runApp(const MiteruApp());
 }
 
@@ -28,6 +36,10 @@ class MiteruApp extends StatelessWidget {
       title: 'Miteru',
       debugShowCheckedModeBanner: false,
       theme: miteruTheme(),
+      // Textos de Flutter (calendario, licencias, botones de diálogo) en español.
+      locale: const Locale('es'),
+      supportedLocales: const [Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const LandingScreen(),
     );
   }

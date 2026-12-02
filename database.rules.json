@@ -17,6 +17,9 @@
             }
           }
         },
+        "birthDate": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && (!data.exists() || data.val() === newData.val())"
+        },
         "$other": {
           ".validate": false
         }

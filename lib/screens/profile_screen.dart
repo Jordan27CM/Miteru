@@ -6,6 +6,7 @@ import '../services/anilist_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/episode_tracker_dialog.dart';
 import '../widgets/miteru_ui.dart';
+import '../widgets/legal.dart';
 
 class ProfileScreen extends StatefulWidget {
   /// Abre Mi Lista con el filtro de estado dado ('watching', 'completed', 'to_watch').
@@ -472,6 +473,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const LegalLinks(),
       ],
     );
   }
@@ -689,6 +692,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(color: MiteruColors.inkFaint, fontSize: 12, height: 1.4),
           ),
+          const SizedBox(height: 16),
+          const LegalLinks(lead: 'Al continuar aceptas los Términos de uso y la Política de privacidad.'),
         ],
       ),
     );

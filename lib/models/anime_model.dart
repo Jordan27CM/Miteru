@@ -21,6 +21,7 @@ class Anime {
   final List<Map<String, String>>? characters;
   final List<Map<String, dynamic>>? relations;
   final bool? isAdult;
+  final String? ageRating;
   final int? popularityRank;
   final String? director;
   final String? musician;
@@ -49,6 +50,7 @@ class Anime {
     this.characters,
     this.relations,
     this.isAdult,
+    this.ageRating,
     this.popularityRank,
     this.director,
     this.musician,
@@ -204,6 +206,7 @@ class Anime {
       characters: parsedCharacters,
       relations: parsedRelations,
       isAdult: json['isAdult'] ?? false,
+      ageRating: json['ageRating'],
       popularityRank: popRank,
       director: foundDirector,
       musician: foundMusician,

@@ -11,7 +11,7 @@ class AniListService {
     const String query = '''
       query {
         Page(page: 1, perPage: 20) {
-          media(type: ANIME, sort: TRENDING_DESC) {
+          media(type: ANIME, isAdult: false, sort: TRENDING_DESC) {
             idMal
             title { romaji }
             coverImage { large color }
@@ -28,7 +28,7 @@ class AniListService {
     const String query = '''
       query {
         Page(page: 1, perPage: 5) {
-          media(type: ANIME, status: RELEASING, sort: POPULARITY_DESC) {
+          media(type: ANIME, isAdult: false, status: RELEASING, sort: POPULARITY_DESC) {
             idMal
             title { romaji }
             coverImage { large color }
@@ -44,7 +44,7 @@ class AniListService {
   static Future<List<Anime>> searchAnime(String search) async {
     try {
       // 1. Usar Jikan (MyAnimeList API) para la búsqueda parcial porque AniList falla con prefijos cortos (ej: "juju")
-      final jikanResponse = await http.get(Uri.parse('https://api.jikan.moe/v4/anime?q=$search&limit=20&order_by=members&sort=desc'));
+      final jikanResponse = await http.get(Uri.parse('https://api.jikan.moe/v4/anime?q=$search&limit=20&order_by=members&sort=desc&sfw=true'));
       
       if (jikanResponse.statusCode == 200) {
         final jikanData = json.decode(jikanResponse.body);
@@ -74,7 +74,7 @@ class AniListService {
     final String query = '''
       query(\$search: String) {
         Page(page: 1, perPage: 50) {
-          media(search: \$search, type: ANIME, sort: [POPULARITY_DESC]) {
+          media(search: \$search, type: ANIME, isAdult: false, sort: [POPULARITY_DESC]) {
             idMal
             title { romaji }
             coverImage { large color }
@@ -159,7 +159,7 @@ class AniListService {
     final String gqlQuery = '''
       query($variablesString) {
         Page(page: \$page, perPage: 40) {
-          media(type: ANIME, sort: [$sort]$filtersString) {
+          media(type: ANIME, isAdult: false, sort: [$sort]$filtersString) {
             idMal
             title { romaji }
             coverImage { large color }
@@ -237,7 +237,7 @@ class AniListService {
     final String gqlQuery = '''
       query$variablesString {
         Page(page: 1, perPage: 50) {
-          media(type: ANIME, sort: [POPULARITY_DESC]$filtersString) {
+          media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC]$filtersString) {
             idMal
             title { romaji }
             coverImage { large color }
@@ -391,6 +391,18 @@ class AniListService {
     }
   }
 
+  /// Clasificación por edad de MyAnimeList (p. ej. "R+ - Mild Nudity"); AniList solo marca el hentai.
+  static Future<String?> _ageRating(int idMal) async {
+    try {
+      // Si Jikan tarda, la ficha no espera: se usa el plan B de minAgeFor (género Ecchi).
+      final res = await http.get(Uri.parse('https://api.jikan.moe/v4/anime/$idMal')).timeout(const Duration(seconds: 4));
+      if (res.statusCode != 200) return null;
+      return json.decode(res.body)['data']?['rating'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<Anime> getAnimeDetails(int idMal) async {
     final String query = '''
       query {
@@ -462,6 +474,7 @@ class AniListService {
       }
     ''';
 
+    final ratingFuture = _ageRating(idMal);
     try {
       final response = await http.post(
         Uri.parse(_url),
@@ -472,6 +485,7 @@ class AniListService {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final animeData = data['data']['Media'];
+        if (animeData != null) animeData['ageRating'] = await ratingFuture;
         
         if (animeData == null) {
           throw Exception('Anime no encontrado en AniList.');
