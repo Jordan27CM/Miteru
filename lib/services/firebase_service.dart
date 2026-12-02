@@ -12,24 +12,19 @@ class FirebaseService {
 
   static Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  static Future<User?> login(String email, String password) async {
+  /// Modo invitado: cuenta anónima de Firebase. Se crea solo cuando el invitado guarda algo
+  /// (o lo pide en Perfil) para no generar una cuenta por cada visita.
+  static Future<User> _ensureUser() async {
+    final user = currentUser;
+    if (user != null) return user;
     try {
-      final credential = await _auth.signInWithEmailAndPassword(email: email, password: password);
-      return credential.user;
+      return (await _auth.signInAnonymously()).user!;
     } on FirebaseAuthException catch (e) {
       throw Exception(_handleAuthError(e.code));
     }
   }
 
-  static Future<User?> register(String email, String password) async {
-    try {
-      final credential = await _auth.createUserWithEmailAndPassword(email: email, password: password);
-      await credential.user?.sendEmailVerification();
-      return credential.user;
-    } on FirebaseAuthException catch (e) {
-      throw Exception(_handleAuthError(e.code));
-    }
-  }
+  static Future<void> signInAsGuest() => _ensureUser();
 
   // Cerrar Sesión
   static Future<void> logout() async {
@@ -42,19 +37,28 @@ class FirebaseService {
     }
   }
 
-  // Iniciar Sesión con Google
+  /// Iniciar sesión con Google. Si hay un invitado, su cuenta se vincula a Google y conserva la lista;
+  /// si esa cuenta de Google ya existía, se entra en ella y se le copia la lista del invitado.
   static Future<User?> loginWithGoogle() async {
+    final guest = currentUser?.isAnonymous == true ? currentUser : null;
     try {
       if (kIsWeb) {
         // En Web usamos el Popup nativo de Firebase
         final googleProvider = GoogleAuthProvider();
-        final credential = await _auth.signInWithPopup(googleProvider);
-        return credential.user;
+        if (guest == null) return (await _auth.signInWithPopup(googleProvider)).user;
+        try {
+          return (await guest.linkWithPopup(googleProvider)).user;
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'credential-already-in-use') rethrow;
+          final existing = e.credential;
+          return _moveGuestDataTo(
+              () => existing != null ? _auth.signInWithCredential(existing) : _auth.signInWithPopup(googleProvider));
+        }
       } else {
         // En móviles usamos el SDK nativo de Google
         final GoogleSignIn googleSignIn = GoogleSignIn();
         final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-        
+
         if (googleUser == null) {
           throw Exception('Inicio de sesión con Google cancelado.');
         }
@@ -65,8 +69,13 @@ class FirebaseService {
           idToken: googleAuth.idToken,
         );
 
-        final userCredential = await _auth.signInWithCredential(credential);
-        return userCredential.user;
+        if (guest == null) return (await _auth.signInWithCredential(credential)).user;
+        try {
+          return (await guest.linkWithCredential(credential)).user;
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'credential-already-in-use') rethrow;
+          return _moveGuestDataTo(() => _auth.signInWithCredential(e.credential ?? credential));
+        }
       }
     } on FirebaseAuthException catch (e) {
       throw Exception(_handleAuthError(e.code));
@@ -75,27 +84,21 @@ class FirebaseService {
     }
   }
 
-  // Firebase no dice si el correo existe (protección contra enumeración), así que la UI muestra un mensaje genérico.
-  static Future<void> sendPasswordReset(String email) async {
-    try {
-      await _auth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      throw Exception(_handleAuthError(e.code));
-    }
-  }
-
-  static Future<void> sendEmailVerification() async {
-    try {
-      await currentUser?.sendEmailVerification();
-    } on FirebaseAuthException catch (e) {
-      throw Exception(_handleAuthError(e.code));
-    }
-  }
-
-  /// Recarga el usuario (p. ej. tras verificar el correo en otra pestaña) y devuelve si ya está verificado.
-  static Future<bool> reloadEmailVerified() async {
-    await currentUser?.reload();
-    return currentUser?.emailVerified ?? false;
+  /// Entra en una cuenta de Google ya existente y le añade la lista del invitado sin pisar lo que ya tenía.
+  // shortcut: los datos del invitado quedan huérfanos en users/{uidInvitado}; borrarlos exigiría limpieza en servidor.
+  static Future<User?> _moveGuestDataTo(Future<UserCredential> Function() signIn) async {
+    final (guestFavorites, guestWatched) = await libraryStream().first;
+    final user = (await signIn()).user;
+    if (user == null) return null;
+    final existing = await getMyList();
+    final updates = <String, Object>{
+      for (final e in guestFavorites.entries)
+        if (!existing.containsKey(e.key)) 'favorites/${e.key}': e.value,
+      for (final e in guestWatched.entries)
+        for (final ep in e.value) 'watched/${e.key}/$ep': true,
+    };
+    if (updates.isNotEmpty) await _db.ref('users/${user.uid}').update(updates);
+    return user;
   }
 
   /// Borra todos los datos del usuario y su cuenta.
@@ -104,15 +107,18 @@ class FirebaseService {
     if (user == null) return;
     // Firebase solo deja borrar la cuenta con un inicio de sesión reciente (~5 min). Se comprueba antes
     // de borrar los datos para no dejar una cuenta vacía si después fallara el borrado.
+    // Un invitado no puede volver a entrar, así que en su caso no se exige.
     final lastSignIn = user.metadata.lastSignInTime;
-    if (lastSignIn == null || DateTime.now().difference(lastSignIn) > const Duration(minutes: 5)) {
+    if (!user.isAnonymous && (lastSignIn == null || DateTime.now().difference(lastSignIn) > const Duration(minutes: 5))) {
       throw Exception(_handleAuthError('requires-recent-login'));
     }
     try {
       await _db.ref('users/${user.uid}').remove();
       await user.delete();
     } on FirebaseAuthException catch (e) {
-      throw Exception(_handleAuthError(e.code));
+      // Invitado: sus datos ya se borraron; si Firebase no deja borrar la cuenta vacía, basta con salir.
+      if (!user.isAnonymous) throw Exception(_handleAuthError(e.code));
+      await _auth.signOut();
     }
     try {
       if (!kIsWeb) await GoogleSignIn().signOut();
@@ -125,21 +131,17 @@ class FirebaseService {
 
   static String _handleAuthError(String code) {
     switch (code) {
-      case 'user-not-found':
-        return 'No existe un usuario con este correo.';
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Credenciales incorrectas. Verifica tu correo y contraseña.';
-      case 'email-already-in-use':
-        return 'Este correo ya está registrado en otra cuenta.';
-      case 'invalid-email':
-        return 'El formato del correo es inválido.';
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+        return 'Inicio de sesión con Google cancelado.';
+      case 'popup-blocked':
+        return 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.';
+      case 'operation-not-allowed':
+        return 'Este método de inicio de sesión no está activado.';
       case 'requires-recent-login':
         return 'Por seguridad, cierra sesión, vuelve a entrar y repite la acción.';
       case 'too-many-requests':
         return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
-      case 'weak-password':
-        return 'La contraseña es demasiado débil (mínimo 6 caracteres).';
       default:
         return 'Ocurrió un error inesperado ($code). Inténtalo de nuevo.';
     }
@@ -153,9 +155,8 @@ class FirebaseService {
   }
 
   static Future<void> addFavorite(int idMal, {String status = 'to_watch'}) async {
-    final ref = _userFavoritesRef();
-    if (ref == null) throw Exception('Debes iniciar sesión para guardar animes.');
-    await ref.child(idMal.toString()).set(status);
+    final user = await _ensureUser();
+    await _db.ref('users/${user.uid}/favorites/$idMal').set(status);
   }
 
   static Future<void> removeFavorite(int idMal) async {
@@ -246,9 +247,8 @@ class FirebaseService {
   }
 
   static Future<void> addWatchedEpisode(int idMal, int episodeNumber) async {
-    final ref = _userWatchedRef(idMal);
-    if (ref == null) throw Exception('Debes iniciar sesión para guardar tu progreso.');
-    await ref.child(episodeNumber.toString()).set(true);
+    final user = await _ensureUser();
+    await _db.ref('users/${user.uid}/watched/$idMal/$episodeNumber').set(true);
   }
 
   static Future<void> removeWatchedEpisode(int idMal, int episodeNumber) async {
@@ -276,8 +276,8 @@ class FirebaseService {
   }
 
   static Future<void> markEpisodesUpTo(int idMal, int upToEpisode) async {
-    final ref = _userWatchedRef(idMal);
-    if (ref == null) throw Exception('Debes iniciar sesión para guardar tu progreso.');
+    final user = await _ensureUser();
+    final ref = _db.ref('users/${user.uid}/watched/$idMal');
     
     // Create a map of updates
     Map<String, dynamic> updates = {};

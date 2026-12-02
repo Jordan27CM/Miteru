@@ -91,7 +91,14 @@ class _MyListScreenState extends State<MyListScreen> {
         children: [
           const Icon(Icons.bookmark_outline_rounded, size: 80, color: Colors.white24),
           const SizedBox(height: 16),
-          const Text('Inicia sesión para ver tus favoritos', style: TextStyle(color: MiteruColors.inkFaint, fontSize: 16)),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              'Guarda animes desde su ficha y aparecerán aquí.\nNo necesitas registrarte.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: MiteruColors.inkFaint, fontSize: 16, height: 1.4),
+            ),
+          ),
           const SizedBox(height: 32),
           ElevatedButton.icon(
             onPressed: () {

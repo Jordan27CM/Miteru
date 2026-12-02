@@ -18,12 +18,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _authStream = FirebaseService.authStateChanges;
-  bool _isLogin = true; // Toggle between Login and Register
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
-  String? _infoMessage;
 
   // Biblioteca en vivo (por usuario) y detalles de sus animes (solo se piden si cambian los ids).
   Stream<(Map<int, String>, Map<int, List<int>>)>? _libraryStream;
@@ -31,44 +27,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<List<Anime>>? _animesFuture;
   String? _animesKey;
 
-  Future<void> _submit() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _infoMessage = null;
-    });
-
-    try {
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
-
-      if (email.isEmpty || password.isEmpty) {
-        throw Exception('Por favor llena todos los campos.');
-      }
-
-      if (_isLogin) {
-        await FirebaseService.login(email, password);
-      } else {
-        await FirebaseService.register(email, password);
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
   Future<void> _loginWithGoogle() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _infoMessage = null;
     });
     try {
       await FirebaseService.loginWithGoogle();
@@ -85,35 +47,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _resetPassword() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() {
-        _errorMessage = 'Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".';
-        _infoMessage = null;
-      });
-      return;
-    }
+  Future<void> _continueAsGuest() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
-      await FirebaseService.sendPasswordReset(email);
-      setState(() {
-        _errorMessage = null;
-        _infoMessage = 'Si $email tiene cuenta, te enviamos un enlace para cambiar la contraseña.';
-      });
+      await FirebaseService.signInAsGuest();
     } catch (e) {
-      setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
-        _infoMessage = null;
-      });
+      setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
+  /// Botón de Google: entra o, si es invitado, vincula su cuenta conservando la lista.
+  Widget _googleButton({String label = 'Continuar con Google'}) => ElevatedButton.icon(
+        onPressed: _isLoading ? null : _loginWithGoogle,
+        icon: _isLoading
+            ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.onBrand))
+            : const Icon(Icons.login_rounded),
+        label: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -147,10 +103,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ---------------------------------------------------------------- Con sesión
 
+  UserInfo? _google(User user) => user.providerData.where((p) => p.providerId == 'google.com').firstOrNull;
+
   String _nameOf(User user) {
-    final name = user.displayName?.trim();
+    if (user.isAnonymous) return 'Invitado';
+    final name = (user.displayName ?? _google(user)?.displayName)?.trim();
     if (name != null && name.isNotEmpty) return name;
-    return (user.email ?? 'Otaku').split('@').first;
+    return (user.email ?? _google(user)?.email ?? 'Otaku').split('@').first;
   }
 
   Widget _buildProfile(User user) {
@@ -162,7 +121,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(user),
-            if (!user.emailVerified && user.providerData.any((p) => p.providerId == 'password')) _buildVerifyBanner(),
+            if (user.isAnonymous) _buildGuestBanner(),
             const SizedBox(height: 32),
             StreamBuilder<(Map<int, String>, Map<int, List<int>>)>(
               stream: _libraryStream,
@@ -202,7 +161,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         CircleAvatar(
           radius: 40,
           backgroundColor: MiteruColors.brand,
-          foregroundImage: user.photoURL != null ? NetworkImage(user.photoURL!) : null,
+          foregroundImage: (user.photoURL ?? _google(user)?.photoURL) != null
+              ? NetworkImage((user.photoURL ?? _google(user)?.photoURL)!)
+              : null,
           child: Text(name.characters.first.toUpperCase(), style: miteruDisplay(fontSize: 32, color: MiteruColors.onBrand)),
         ),
         const SizedBox(width: 20),
@@ -212,7 +173,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(name, style: miteruDisplay(fontSize: 30), maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              Text(user.email ?? 'Sin correo', style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 14)),
+              Text(
+                user.isAnonymous ? 'Tu lista se guarda solo en este dispositivo' : (user.email ?? _google(user)?.email ?? ''),
+                style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 14),
+              ),
             ],
           ),
         ),
@@ -469,7 +433,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildAccount(User user) {
-    final hasPassword = user.providerData.any((p) => p.providerId == 'password');
+    final guest = user.isAnonymous;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -479,41 +443,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
-              ListTile(
-                leading: const Icon(Icons.badge_outlined, color: MiteruColors.inkMuted),
-                title: const Text('Nombre visible', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w600)),
-                subtitle: Text(_nameOf(user), style: const TextStyle(color: MiteruColors.inkFaint)),
-                trailing: const Icon(Icons.edit_outlined, size: 20, color: MiteruColors.inkFaint),
-                onTap: () => _editName(user),
-              ),
-              if (hasPassword && user.email != null)
+              if (!guest) ...[
                 ListTile(
-                  leading: const Icon(Icons.lock_reset_rounded, color: MiteruColors.inkMuted),
-                  title: const Text('Cambiar contraseña', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Te enviamos un enlace por correo', style: TextStyle(color: MiteruColors.inkFaint)),
+                  leading: const Icon(Icons.badge_outlined, color: MiteruColors.inkMuted),
+                  title: const Text('Nombre visible', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w600)),
+                  subtitle: Text(_nameOf(user), style: const TextStyle(color: MiteruColors.inkFaint)),
+                  trailing: const Icon(Icons.edit_outlined, size: 20, color: MiteruColors.inkFaint),
+                  onTap: () => _editName(user),
+                ),
+                const Divider(color: MiteruColors.line, height: 16),
+                // Acción destructiva: en rojo y separada del resto.
+                ListTile(
+                  leading: const Icon(Icons.logout, color: MiteruColors.danger),
+                  title: const Text('Cerrar Sesión', style: TextStyle(color: MiteruColors.danger, fontWeight: FontWeight.w700)),
                   onTap: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    try {
-                      await FirebaseService.sendPasswordReset(user.email!);
-                      messenger.showSnackBar(SnackBar(content: Text('Enlace enviado a ${user.email}')));
-                    } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))));
-                    }
+                    await FirebaseService.logout();
                   },
                 ),
-              const Divider(color: MiteruColors.line, height: 16),
-              // Acción destructiva: en rojo y separada del resto.
-              ListTile(
-                leading: const Icon(Icons.logout, color: MiteruColors.danger),
-                title: const Text('Cerrar Sesión', style: TextStyle(color: MiteruColors.danger, fontWeight: FontWeight.w700)),
-                onTap: () async {
-                  await FirebaseService.logout();
-                },
-              ),
+              ],
+              // Un invitado no tiene "Cerrar sesión": al salir perdería su lista sin poder recuperarla.
               ListTile(
                 leading: const Icon(Icons.delete_forever_outlined, color: MiteruColors.danger),
-                title: const Text('Eliminar cuenta', style: TextStyle(color: MiteruColors.danger, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Borra tu cuenta, tu lista y tu progreso', style: TextStyle(color: MiteruColors.inkFaint)),
+                title: Text(guest ? 'Borrar mis datos' : 'Eliminar cuenta',
+                    style: const TextStyle(color: MiteruColors.danger, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Borra tu lista y tu progreso', style: TextStyle(color: MiteruColors.inkFaint)),
                 onTap: _confirmDeleteAccount,
               ),
             ],
@@ -554,39 +507,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  /// Aviso para cuentas de correo sin verificar: no bloquea, solo recuerda y permite reenviar.
-  Widget _buildVerifyBanner() {
+  /// Invitado: invita a vincular Google para no perder la lista.
+  Widget _buildGuestBanner() {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: _card(
-        padding: const EdgeInsets.all(16),
         child: Wrap(
-          spacing: 12,
-          runSpacing: 8,
+          spacing: 16,
+          runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Icon(Icons.mark_email_unread_outlined, color: MiteruColors.score),
-            const Text('Verifica tu correo con el enlace que te enviamos.',
-                style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w600)),
-            TextButton(
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                try {
-                  await FirebaseService.sendEmailVerification();
-                  messenger.showSnackBar(const SnackBar(content: Text('Te reenviamos el correo de verificación.')));
-                } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))));
-                }
-              },
-              child: const Text('Reenviar'),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: const Text(
+                'Entra con Google para guardar tu lista en tu cuenta y verla en cualquier dispositivo. No perderás lo que ya guardaste.',
+                style: TextStyle(color: MiteruColors.ink, fontSize: 14, height: 1.4, fontWeight: FontWeight.w600),
+              ),
             ),
-            TextButton(
-              onPressed: () async {
-                await FirebaseService.reloadEmailVerified();
-                if (mounted) setState(() {});
-              },
-              child: const Text('Ya lo verifiqué'),
-            ),
+            _googleButton(label: 'Guardar con Google'),
+            if (_errorMessage != null)
+              Text(_errorMessage!, style: const TextStyle(color: MiteruColors.danger, fontSize: 13)),
           ],
         ),
       ),
@@ -663,7 +603,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text('Tu anime,\nen un solo lugar.', style: miteruDisplay(fontSize: large ? 44 : 30)),
         const SizedBox(height: 12),
         const Text(
-          'Crea una cuenta gratis o inicia sesión para guardar tu lista.',
+          'Entra con Google o sigue como invitado: no hace falta crear contraseñas.',
           style: TextStyle(color: MiteruColors.inkMuted, fontSize: 15, height: 1.4),
         ),
         SizedBox(height: large ? 32 : 20),
@@ -698,40 +638,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _modeTab(String label, bool login) {
-    final selected = _isLogin == login;
-    return Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: Material(
-          color: selected ? MiteruColors.bg100 : Colors.transparent,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () => setState(() {
-              _isLogin = login;
-              _errorMessage = null;
-              _infoMessage = null;
-            }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: selected ? MiteruColors.ink : MiteruColors.inkMuted,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _message(String text, Color color) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(12),
@@ -752,67 +658,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: MiteruColors.bg200, borderRadius: BorderRadius.circular(999)),
-            child: Row(children: [_modeTab('Ingresar', true), _modeTab('Crear cuenta', false)]),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            _isLogin ? 'Bienvenido a Miteru' : 'Crea tu cuenta',
-            style: miteruDisplay(fontSize: 24),
-          ),
+          Text('Bienvenido a Miteru', style: miteruDisplay(fontSize: 24)),
           const SizedBox(height: 4),
-          Text(
-            _isLogin ? 'Inicia sesión para ver tu lista' : 'Únete para guardar tus favoritos',
-            style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 14),
-          ),
+          const Text('Inicia sesión para ver tu lista en cualquier dispositivo',
+              style: TextStyle(color: MiteruColors.inkFaint, fontSize: 14)),
           const SizedBox(height: 24),
-
           if (_errorMessage != null) _message(_errorMessage!, MiteruColors.danger),
-          if (_infoMessage != null) _message(_infoMessage!, MiteruColors.success),
-
-          TextField(
-            controller: _emailController,
-            style: const TextStyle(color: MiteruColors.ink),
-            decoration: const InputDecoration(
-              labelText: 'Correo Electrónico',
-              labelStyle: TextStyle(color: MiteruColors.inkFaint),
-              prefixIcon: Icon(Icons.email_outlined, color: MiteruColors.inkFaint),
-            ),
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _passwordController,
-            style: const TextStyle(color: MiteruColors.ink),
-            obscureText: true,
-            onSubmitted: (_) => _isLoading ? null : _submit(),
-            decoration: const InputDecoration(
-              labelText: 'Contraseña',
-              labelStyle: TextStyle(color: MiteruColors.inkFaint),
-              prefixIcon: Icon(Icons.lock_outline, color: MiteruColors.inkFaint),
-            ),
-          ),
-          if (_isLogin)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _isLoading ? null : _resetPassword,
-                child: const Text('¿Olvidaste tu contraseña?', style: TextStyle(color: MiteruColors.brandText, fontWeight: FontWeight.w600)),
-              ),
-            )
-          else
-            const SizedBox(height: 16),
-          const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _submit,
-            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-            child: _isLoading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.onBrand))
-                : Text(_isLogin ? 'Ingresar' : 'Registrarme', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
+          _googleButton(),
           const SizedBox(height: 20),
           const Row(
             children: [
@@ -826,10 +678,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
-            onPressed: _isLoading ? null : _loginWithGoogle,
-            icon: const Icon(Icons.login_rounded),
-            label: const Text('Continuar con Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            onPressed: _isLoading ? null : _continueAsGuest,
+            icon: const Icon(Icons.person_outline_rounded),
+            label: const Text('Seguir como invitado', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Como invitado tu lista se guarda solo en este dispositivo. Puedes pasarla a tu cuenta de Google cuando quieras.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: MiteruColors.inkFaint, fontSize: 12, height: 1.4),
           ),
         ],
       ),

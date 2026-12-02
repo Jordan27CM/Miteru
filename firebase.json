@@ -65,5 +65,10 @@
         ]
       }
     ]
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true
+    }
   }
 }

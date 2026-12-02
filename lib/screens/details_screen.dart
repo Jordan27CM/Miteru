@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/miteru_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +30,23 @@ class _DetailsScreenState extends State<DetailsScreen> {
   // Último valor conocido: al redimensionar el stream se vuelve a crear y así el botón no parpadea.
   bool? _lastIsFav;
   String? _lastStatus;
+
+  // Al guardar por primera vez se crea la cuenta de invitado: se reconstruye para escuchar sus datos.
+  StreamSubscription<Object?>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = FirebaseService.authStateChanges.skip(1).listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -598,15 +616,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: () {
-                  if (FirebaseService.currentUser == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Ve a la pestaña Perfil para iniciar sesión.'),
-                        backgroundColor: MiteruColors.danger,
-                      )
-                    );
-                    return;
-                  }
+                  // Sin sesión también se puede: al guardar se crea una cuenta de invitado.
                   _showStatusBottomSheet(context, anime.idMal, status);
                 },
                 icon: Icon(icon, size: 22),
