@@ -120,13 +120,17 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
     bool isNotReleased = widget.anime.status == 'NOT_YET_RELEASED';
 
     final maxWatched = _localWatched.isEmpty ? 0 : _localWatched.reduce((a, b) => a > b ? a : b);
-    int totalEps = widget.anime.episodes ?? _realEpisodeCount ?? (maxWatched < 40 ? 100 : maxWatched + 100);
+    final knownTotal = widget.anime.episodes ?? _realEpisodeCount;
+    int totalEps = knownTotal ?? (maxWatched < 40 ? 100 : maxWatched + 100);
 
 
 
     return Dialog(
           backgroundColor: MiteruColors.bg100,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: MiteruColors.line),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
             child: Padding(
@@ -134,19 +138,46 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const Text('Tu progreso', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
                   Text(
-                    'Progreso: ${widget.anime.title}',
-                    style: const TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold),
+                    widget.anime.title,
+                    style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 13, fontWeight: FontWeight.w500),
                     textAlign: TextAlign.center,
-                      maxLines: 2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  // Barra de progreso solo si se conoce el total real de capítulos.
+                  if (knownTotal != null && knownTotal > 0) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: (_localWatched.length / knownTotal).clamp(0.0, 1.0),
+                              minHeight: 6,
+                              backgroundColor: MiteruColors.bg200,
+                              color: MiteruColors.success,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '${_localWatched.length} de $knownTotal vistos',
+                          style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                        ),
+                      ],
                     ),
+                  ],
                     const SizedBox(height: 12),
                     if (totalEps > 40)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
-                          color: MiteruColors.ink.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(12),
+                          color: MiteruColors.bg200,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<int>(
@@ -170,11 +201,11 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                   if (isNotReleased)
                     Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: MiteruColors.danger.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: MiteruColors.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                       child: const Text('Este anime aún no se ha estrenado.', style: TextStyle(color: MiteruColors.danger, fontSize: 13)),
                     )
                   else ...[
-                    const Divider(color: Colors.white12),
+                    const Divider(color: MiteruColors.line),
                     Flexible(
                       child: ListView.builder(
                         physics: const BouncingScrollPhysics(),
@@ -188,17 +219,18 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             decoration: BoxDecoration(
-                              color: isWatched ? MiteruColors.success.withOpacity(0.1) : MiteruColors.ink.withOpacity(0.05),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: isWatched ? MiteruColors.success.withOpacity(0.5) : Colors.transparent),
+                              color: isWatched ? MiteruColors.success.withValues(alpha: 0.12) : MiteruColors.bg200,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: isWatched ? MiteruColors.success.withValues(alpha: 0.4) : Colors.transparent),
                             ),
                             child: ListTile(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              dense: true,
                               title: Text(
                                 epTitle,
                                 style: TextStyle(
                                   color: isWatched ? MiteruColors.success : MiteruColors.ink,
-                                  fontWeight: isWatched ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: isWatched ? FontWeight.w700 : FontWeight.w500,
                                   fontSize: 14,
                                 ),
                                 maxLines: 2,
@@ -208,7 +240,7 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.info_outline_rounded, color: MiteruColors.brand),
+                                    icon: const Icon(Icons.info_outline_rounded, color: MiteruColors.brandText),
                                     tooltip: 'Detalles del capítulo',
                                     onPressed: () {
                                       Navigator.pop(context); // Cerrar tracker
@@ -226,6 +258,7 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                                     },
                                   ),
                                   IconButton(
+                                    tooltip: isWatched ? 'Desmarcar capítulo' : 'Marcar hasta aquí como visto',
                                     icon: Icon(
                                       isWatched ? Icons.check_circle_rounded : Icons.circle_outlined,
                                       color: isWatched ? MiteruColors.success : MiteruColors.inkFaint,
@@ -243,15 +276,10 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
+                    child: OutlinedButton(
                       onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white12,
-                        foregroundColor: MiteruColors.ink,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Cerrar', style: TextStyle(fontWeight: FontWeight.bold)),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      child: const Text('Cerrar', style: TextStyle(fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
