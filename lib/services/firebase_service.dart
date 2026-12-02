@@ -136,6 +136,8 @@ class FirebaseService {
         return 'Inicio de sesión con Google cancelado.';
       case 'popup-blocked':
         return 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.';
+      case 'network-request-failed':
+        return 'No se pudo conectar con Google. Revisa tu conexión o prueba en otro navegador.';
       case 'operation-not-allowed':
         return 'Este método de inicio de sesión no está activado.';
       case 'requires-recent-login':
