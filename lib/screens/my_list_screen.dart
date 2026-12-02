@@ -9,7 +9,9 @@ import 'details_screen.dart';
 import '../widgets/miteru_ui.dart';
 
 class MyListScreen extends StatefulWidget {
-  const MyListScreen({super.key});
+  /// Filtro compartido con Perfil, que lo cambia al tocar un contador.
+  final ValueNotifier<String> filter;
+  const MyListScreen({super.key, required this.filter});
 
   @override
   State<MyListScreen> createState() => _MyListScreenState();
@@ -17,7 +19,21 @@ class MyListScreen extends StatefulWidget {
 
 class _MyListScreenState extends State<MyListScreen> {
   /// Filtro de estado: 'all', 'watching', 'to_watch' o 'completed'.
-  String _filter = 'all';
+  String get _filter => widget.filter.value;
+
+  void _onFilterChanged() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    widget.filter.addListener(_onFilterChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.filter.removeListener(_onFilterChanged);
+    super.dispose();
+  }
 
   final _authStream = FirebaseService.authStateChanges;
 
@@ -141,7 +157,7 @@ class _MyListScreenState extends State<MyListScreen> {
                             color: _filter == f.$1 ? MiteruColors.brandText : MiteruColors.ink,
                             fontWeight: _filter == f.$1 ? FontWeight.w700 : FontWeight.w500,
                           ),
-                          onSelected: (_) => setState(() => _filter = f.$1),
+                          onSelected: (_) => widget.filter.value = f.$1,
                         ),
                       ),
                   ],

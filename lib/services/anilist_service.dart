@@ -289,6 +289,7 @@ class AniListService {
               episodes
               status
               averageScore
+              duration
               streamingEpisodes {
                 title
               }

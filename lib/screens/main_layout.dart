@@ -19,12 +19,23 @@ class _MainLayoutState extends State<MainLayout> {
   // Misma clave en ambos diseños: al cruzar el ancho de escritorio las pestañas se mueven, no se recrean.
   final _stackKey = GlobalKey();
 
-  final List<Widget> _screens = [
+  final _listFilter = ValueNotifier('all');
+
+  late final List<Widget> _screens = [
     const HomeScreen(),
     const SearchScreen(),
-    const MyListScreen(),
-    const ProfileScreen(),
+    MyListScreen(filter: _listFilter),
+    ProfileScreen(onOpenList: (status) {
+      _listFilter.value = status;
+      setState(() => _currentIndex = 2);
+    }),
   ];
+
+  @override
+  void dispose() {
+    _listFilter.dispose();
+    super.dispose();
+  }
 
   Widget _buildLogo() {
     // Wordmark del sistema de diseño: nombre en display + punto bermellón.
