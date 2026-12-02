@@ -6,8 +6,17 @@ import '../services/anilist_service.dart';
 import 'details_screen.dart';
 import '../widgets/miteru_ui.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  // Se piden una sola vez: build se repite al cambiar el tamaño de la ventana.
+  late final Future<List<Anime>> _topAiring = AniListService.getTopAiringAnime();
+  late final Future<List<Anime>> _trending = AniListService.getTrendingAnime();
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +31,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             
             FutureBuilder<List<Anime>>(
-              future: AniListService.getTopAiringAnime(),
+              future: _topAiring,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const SizedBox(height: 250, child: Center(child: CircularProgressIndicator(color: MiteruColors.brand)));
@@ -39,7 +48,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
 
             FutureBuilder<List<Anime>>(
-              future: AniListService.getTrendingAnime(),
+              future: _trending,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));

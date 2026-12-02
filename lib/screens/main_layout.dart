@@ -15,6 +15,9 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
   
+  // Misma clave en ambos diseños: al cruzar el ancho de escritorio las pestañas se mueven, no se recrean.
+  final _stackKey = GlobalKey();
+
   final List<Widget> _screens = [
     const HomeScreen(),
     const SearchScreen(),
@@ -91,13 +94,15 @@ class _MainLayoutState extends State<MainLayout> {
                 
                 Expanded(
                   child: IndexedStack(
+                    key: _stackKey,
                     index: _currentIndex,
                     children: _screens,
                   ),
                 ),
               ],
             )
-          : IndexedStack( 
+          : IndexedStack(
+              key: _stackKey,
               index: _currentIndex,
               children: _screens,
             ),

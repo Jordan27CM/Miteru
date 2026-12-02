@@ -9,11 +9,22 @@ import '../widgets/episodes_modal.dart';
 import '../widgets/episode_tracker_dialog.dart';
 import '../widgets/miteru_ui.dart';
 
-class DetailsScreen extends StatelessWidget {
+class DetailsScreen extends StatefulWidget {
   final int idMal;
   final String initialHexColor;
 
   const DetailsScreen({super.key, required this.idMal, required this.initialHexColor});
+
+  @override
+  State<DetailsScreen> createState() => _DetailsScreenState();
+}
+
+class _DetailsScreenState extends State<DetailsScreen> {
+  // Se piden una sola vez: build se repite al cambiar el tamaño de la ventana.
+  late final Future<Anime> _animeFuture = AniListService.getAnimeDetails(widget.idMal);
+  final _trailerKey = GlobalKey();
+
+  int get idMal => widget.idMal;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +33,7 @@ class DetailsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: MiteruColors.bg000,
       body: FutureBuilder<Anime>(
-        future: AniListService.getAnimeDetails(idMal),
+        future: _animeFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
@@ -33,7 +44,7 @@ class DetailsScreen extends StatelessWidget {
           final anime = snapshot.data!;
           final cleanDesc = anime.description?.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), '') ?? 'Sin sinopsis disponible.';
           // El botón "Tráiler" baja hasta el reproductor de la página.
-          final trailerKey = GlobalKey();
+          final trailerKey = _trailerKey;
           void openEpisodes() => _openEpisodes(context, anime);
           final VoidCallback? openTrailer = anime.trailerId == null
               ? null
@@ -151,7 +162,7 @@ class DetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(anime.title, style: miteruDisplay(fontSize: 22)),
+                  Text(anime.title, style: miteruDisplay(fontSize: anime.title.length > 50 ? 17 : 22)),
                   const SizedBox(height: 8),
                   _buildMetaRow(anime, long: false),
                 ],
@@ -211,7 +222,7 @@ class DetailsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(anime.title, style: miteruDisplay(fontSize: 34)),
+              Text(anime.title, style: miteruDisplay(fontSize: anime.title.length > 50 ? 26 : 34)),
               const SizedBox(height: 12),
               _buildMetaRow(anime, long: true),
               const SizedBox(height: 20),

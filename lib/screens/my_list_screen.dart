@@ -19,6 +19,18 @@ class _MyListScreenState extends State<MyListScreen> {
   /// Filtro de estado: 'all', 'watching', 'to_watch' o 'completed'.
   String _filter = 'all';
 
+  final _authStream = FirebaseService.authStateChanges;
+
+  // Lista guardada: no se vuelve a pedir al filtrar ni al cambiar el tamaño de la ventana.
+  Future<(Map<int, String>, List<Anime>)>? _listFuture;
+  String? _listUid;
+
+  Future<(Map<int, String>, List<Anime>)> _loadList() async {
+    final myList = await FirebaseService.getMyList();
+    if (myList.isEmpty) return (myList, <Anime>[]);
+    return (myList, await AniListService.getAnimesByIds(myList.keys.toList()));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -30,7 +42,7 @@ class _MyListScreenState extends State<MyListScreen> {
         centerTitle: false,
       ),
       body: StreamBuilder<User?>(
-        stream: FirebaseService.authStateChanges,
+        stream: _authStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
@@ -41,6 +53,10 @@ class _MyListScreenState extends State<MyListScreen> {
             return _buildGuestView();
           }
 
+          if (_listUid != user.uid) {
+            _listUid = user.uid;
+            _listFuture = null;
+          }
           return _buildListView();
         },
       ),
@@ -75,16 +91,18 @@ class _MyListScreenState extends State<MyListScreen> {
   }
 
   Widget _buildListView() {
-    return FutureBuilder<Map<int, String>>(
-      future: FirebaseService.getMyList(),
+    return FutureBuilder<(Map<int, String>, List<Anime>)>(
+      future: _listFuture ??= _loadList(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
         }
-        
-        final myListMap = snapshot.data ?? {};
-        final ids = myListMap.keys.toList();
-        if (ids.isEmpty) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Error al cargar: ${snapshot.error}', style: const TextStyle(color: MiteruColors.ink)));
+        }
+
+        final myListMap = snapshot.data!.$1;
+        if (myListMap.isEmpty) {
           return const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -97,72 +115,60 @@ class _MyListScreenState extends State<MyListScreen> {
           );
         }
 
-        return FutureBuilder<List<Anime>>(
-          future: AniListService.getAnimesByIds(ids),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Error al cargar: ${snapshot.error}', style: const TextStyle(color: MiteruColors.ink)));
-            }
+        final animes = snapshot.data!.$2;
+        String statusOf(Anime a) => myListMap[a.idMal] ?? 'to_watch';
+        final visible = _filter == 'all' ? animes : animes.where((a) => statusOf(a) == _filter).toList();
+        final screenWidth = MediaQuery.sizeOf(context).width;
 
-            final animes = snapshot.data ?? [];
-            String statusOf(Anime a) => myListMap[a.idMal] ?? 'to_watch';
-            final visible = _filter == 'all' ? animes : animes.where((a) => statusOf(a) == _filter).toList();
-            final screenWidth = MediaQuery.sizeOf(context).width;
-
-            return Column(
-              children: [
-                ContentWidth(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(top: 8, bottom: 16),
-                    child: Row(
-                      children: [
-                        for (final f in const [('all', 'Todos'), ('watching', 'Viendo'), ('to_watch', 'Por ver'), ('completed', 'Completado')])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text('${f.$2} · ${f.$1 == 'all' ? animes.length : animes.where((a) => statusOf(a) == f.$1).length}'),
-                              selected: _filter == f.$1,
-                              showCheckmark: false,
-                              labelStyle: TextStyle(
-                                color: _filter == f.$1 ? MiteruColors.brandText : MiteruColors.ink,
-                                fontWeight: _filter == f.$1 ? FontWeight.w700 : FontWeight.w500,
-                              ),
-                              onSelected: (_) => setState(() => _filter = f.$1),
-                            ),
+        return Column(
+          children: [
+            ContentWidth(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(top: 8, bottom: 16),
+                child: Row(
+                  children: [
+                    for (final f in const [('all', 'Todos'), ('watching', 'Viendo'), ('to_watch', 'Por ver'), ('completed', 'Completado')])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('${f.$2} · ${f.$1 == 'all' ? animes.length : animes.where((a) => statusOf(a) == f.$1).length}'),
+                          selected: _filter == f.$1,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            color: _filter == f.$1 ? MiteruColors.brandText : MiteruColors.ink,
+                            fontWeight: _filter == f.$1 ? FontWeight.w700 : FontWeight.w500,
                           ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ContentWidth(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => GridView.builder(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 40),
-                        gridDelegate: animeGridDelegate(constraints.maxWidth, screenWidth: screenWidth),
-                        itemCount: visible.length,
-                        itemBuilder: (context, index) {
-                          final anime = visible[index];
-                          return AnimeCard(
-                            anime: anime,
-                            badge: _buildStatusBadge(statusOf(anime)),
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (context) => DetailsScreen(idMal: anime.idMal, initialHexColor: anime.hexColor),
-                            )).then((_) => setState(() {})),
-                          );
-                        },
+                          onSelected: (_) => setState(() => _filter = f.$1),
+                        ),
                       ),
-                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: ContentWidth(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => GridView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 40),
+                    gridDelegate: animeGridDelegate(constraints.maxWidth, screenWidth: screenWidth),
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) {
+                      final anime = visible[index];
+                      return AnimeCard(
+                        anime: anime,
+                        badge: _buildStatusBadge(statusOf(anime)),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(
+                          builder: (context) => DetailsScreen(idMal: anime.idMal, initialHexColor: anime.hexColor),
+                        )).then((_) => setState(() => _listFuture = null)),
+                      );
+                    },
                   ),
                 ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         );
       },
     );

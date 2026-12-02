@@ -11,6 +11,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _authStream = FirebaseService.authStateChanges;
   bool _isLogin = true; // Toggle between Login and Register
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -81,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: MiteruColors.bg000,
       body: StreamBuilder<User?>(
-        stream: FirebaseService.authStateChanges,
+        stream: _authStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
