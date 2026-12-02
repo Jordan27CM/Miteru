@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:translator/translator.dart';
@@ -184,11 +185,11 @@ class AniListService {
         final List<dynamic> animeList = data['data']['Page']['media'];
         return animeList.where((json) => json['idMal'] != null).map((json) => Anime.fromJson(json)).toList();
       } else {
-        print('AniList advanced search failed: ${response.statusCode} - ${response.body}');
+        if (kDebugMode) debugPrint('AniList advanced search failed: ${response.statusCode}');
         return [];
       }
     } catch (e) {
-      print('AniList Exception: $e');
+      if (kDebugMode) debugPrint('AniList Exception: $e');
       return [];
     }
   }
@@ -263,11 +264,11 @@ class AniListService {
         final List<dynamic> animeList = data['data']['Page']['media'];
         return animeList.where((json) => json['idMal'] != null).map((json) => Anime.fromJson(json)).toList();
       } else {
-        print('AniList match failed: ${response.statusCode} - ${response.body}');
+        if (kDebugMode) debugPrint('AniList match failed: ${response.statusCode}');
         return [];
       }
     } catch (e) {
-      print('AniList Match Exception: $e');
+      if (kDebugMode) debugPrint('AniList Match Exception: $e');
       return [];
     }
   }

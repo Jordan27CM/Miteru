@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "favorites": {
+          "$idMal": {
+            ".validate": "$idMal.matches(/^[0-9]+$/) && (newData.val() === true || (newData.isString() && newData.val().matches(/^(to_watch|watching|completed)$/)))"
+          }
+        },
+        "watched": {
+          "$idMal": {
+            ".validate": "$idMal.matches(/^[0-9]+$/)",
+            "$ep": {
+              ".validate": "$ep.matches(/^[0-9]+$/) && newData.val() === true"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

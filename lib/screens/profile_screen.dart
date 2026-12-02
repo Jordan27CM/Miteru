@@ -162,6 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(user),
+            if (!user.emailVerified && user.providerData.any((p) => p.providerId == 'password')) _buildVerifyBanner(),
             const SizedBox(height: 32),
             StreamBuilder<(Map<int, String>, Map<int, List<int>>)>(
               stream: _libraryStream,
@@ -509,10 +510,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   await FirebaseService.logout();
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.delete_forever_outlined, color: MiteruColors.danger),
+                title: const Text('Eliminar cuenta', style: TextStyle(color: MiteruColors.danger, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Borra tu cuenta, tu lista y tu progreso', style: TextStyle(color: MiteruColors.inkFaint)),
+                onTap: _confirmDeleteAccount,
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: MiteruColors.bg100,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: MiteruColors.line)),
+        title: const Text('¿Eliminar tu cuenta?', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w700)),
+        content: const Text(
+          'Se borrarán tu cuenta, tu lista y todo tu progreso de episodios. No se puede deshacer.',
+          style: TextStyle(color: MiteruColors.inkMuted, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: MiteruColors.danger, foregroundColor: MiteruColors.onBrand),
+            child: const Text('Eliminar para siempre'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await FirebaseService.deleteAccount();
+      messenger.showSnackBar(const SnackBar(content: Text('Tu cuenta se eliminó.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))));
+    }
+  }
+
+  /// Aviso para cuentas de correo sin verificar: no bloquea, solo recuerda y permite reenviar.
+  Widget _buildVerifyBanner() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: _card(
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Icon(Icons.mark_email_unread_outlined, color: MiteruColors.score),
+            const Text('Verifica tu correo con el enlace que te enviamos.',
+                style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.w600)),
+            TextButton(
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  await FirebaseService.sendEmailVerification();
+                  messenger.showSnackBar(const SnackBar(content: Text('Te reenviamos el correo de verificación.')));
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))));
+                }
+              },
+              child: const Text('Reenviar'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await FirebaseService.reloadEmailVerified();
+                if (mounted) setState(() {});
+              },
+              child: const Text('Ya lo verifiqué'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

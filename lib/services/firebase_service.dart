@@ -24,6 +24,7 @@ class FirebaseService {
   static Future<User?> register(String email, String password) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(email: email, password: password);
+      await credential.user?.sendEmailVerification();
       return credential.user;
     } on FirebaseAuthException catch (e) {
       throw Exception(_handleAuthError(e.code));
@@ -83,6 +84,41 @@ class FirebaseService {
     }
   }
 
+  static Future<void> sendEmailVerification() async {
+    try {
+      await currentUser?.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw Exception(_handleAuthError(e.code));
+    }
+  }
+
+  /// Recarga el usuario (p. ej. tras verificar el correo en otra pestaña) y devuelve si ya está verificado.
+  static Future<bool> reloadEmailVerified() async {
+    await currentUser?.reload();
+    return currentUser?.emailVerified ?? false;
+  }
+
+  /// Borra todos los datos del usuario y su cuenta.
+  static Future<void> deleteAccount() async {
+    final user = currentUser;
+    if (user == null) return;
+    // Firebase solo deja borrar la cuenta con un inicio de sesión reciente (~5 min). Se comprueba antes
+    // de borrar los datos para no dejar una cuenta vacía si después fallara el borrado.
+    final lastSignIn = user.metadata.lastSignInTime;
+    if (lastSignIn == null || DateTime.now().difference(lastSignIn) > const Duration(minutes: 5)) {
+      throw Exception(_handleAuthError('requires-recent-login'));
+    }
+    try {
+      await _db.ref('users/${user.uid}').remove();
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      throw Exception(_handleAuthError(e.code));
+    }
+    try {
+      if (!kIsWeb) await GoogleSignIn().signOut();
+    } catch (_) {}
+  }
+
   static Future<void> updateDisplayName(String name) async {
     await currentUser?.updateDisplayName(name);
   }
@@ -98,6 +134,10 @@ class FirebaseService {
         return 'Este correo ya está registrado en otra cuenta.';
       case 'invalid-email':
         return 'El formato del correo es inválido.';
+      case 'requires-recent-login':
+        return 'Por seguridad, cierra sesión, vuelve a entrar y repite la acción.';
+      case 'too-many-requests':
+        return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
       case 'weak-password':
         return 'La contraseña es demasiado débil (mínimo 6 caracteres).';
       default:

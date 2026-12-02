@@ -44,6 +44,7 @@ dependencies:
   youtube_player_iframe: ^6.0.2
   shared_preferences: ^2.5.5
   google_fonts: ^8.2.1
+  firebase_app_check: ^0.4.9
 
 dev_dependencies:
   flutter_test:
