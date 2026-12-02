@@ -47,7 +47,8 @@ SliverGridDelegate animeGridDelegate(double contentWidth, {double? screenWidth})
 /// AniList da la nota en 0–100; el diseño la muestra en 0–10 con un decimal.
 String formatScore(int percent) => (percent / 10).toStringAsFixed(1);
 
-/// Contenido centrado hasta 1280px con el margen lateral del tamaño de pantalla.
+/// Columna de contenido: ocupa el ancho disponible hasta 1280px (centrada) con el margen lateral
+/// del tamaño de pantalla. Su contenido empieza siempre a la izquierda, alineado con las cuadrículas.
 class ContentWidth extends StatelessWidget {
   final Widget child;
   const ContentWidth({super.key, required this.child});
@@ -58,7 +59,10 @@ class ContentWidth extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-        child: Padding(padding: EdgeInsets.symmetric(horizontal: pagePadding(width)), child: child),
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: pagePadding(width)), child: child),
+        ),
       ),
     );
   }

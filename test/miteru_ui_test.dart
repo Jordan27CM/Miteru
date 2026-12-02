@@ -41,4 +41,15 @@ void main() {
     expect(find.text('2023 · 28 ep.'), findsOneWidget);
     expect(find.text('9.1'), findsOneWidget);
   });
+
+  testWidgets('ContentWidth alinea a la izquierda un contenido estrecho', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: Column(children: [ContentWidth(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Text('chips')))])),
+    ));
+    // (1600 - 1280) / 2 de centrado + 32 de margen.
+    expect(tester.getTopLeft(find.text('chips')).dx, 192);
+  });
 }

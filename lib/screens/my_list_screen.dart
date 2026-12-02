@@ -38,7 +38,9 @@ class _MyListScreenState extends State<MyListScreen> {
       appBar: AppBar(
         backgroundColor: MiteruColors.bg000,
         elevation: 0,
-        title: const Text('Mi Lista', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold)),
+        // Título dentro de la misma columna que filtros y cuadrícula para que queden alineados.
+        titleSpacing: 0,
+        title: const ContentWidth(child: Text('Mi Lista', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold))),
         centerTitle: false,
       ),
       body: StreamBuilder<User?>(
