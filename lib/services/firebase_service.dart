@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
+import 'error_reporter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class FirebaseService {
@@ -79,7 +80,8 @@ class FirebaseService {
       }
     } on FirebaseAuthException catch (e) {
       throw Exception(_handleAuthError(e.code));
-    } catch (e) {
+    } catch (e, st) {
+      reportError(e, st, reason: 'Inicio con Google');
       throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
   }

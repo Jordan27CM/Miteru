@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:translator/translator.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
+import '../services/error_reporter.dart';
 import '../services/firebase_service.dart';
 
 class EpisodesModal extends StatefulWidget {
@@ -133,7 +134,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
           }
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      reportError(e, st, reason: 'Carga de episodios');
       _hasMore = false;
     }
 
@@ -179,7 +181,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
           }
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      reportError(e, st, reason: 'Guardar episodio visto');
       setState(() {
         if (isWatched) _watchedEpisodes.add(epNumber);
         else _watchedEpisodes.remove(epNumber);

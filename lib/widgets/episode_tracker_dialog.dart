@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import '../theme/miteru_theme.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import '../services/api_client.dart';
 import '../models/anime_model.dart';
 import '../services/firebase_service.dart';
 import '../services/anilist_service.dart';
 import '../screens/details_screen.dart';
+import '../services/error_reporter.dart';
 import '../widgets/episodes_modal.dart';
 
 class EpisodeTrackerDialog extends StatefulWidget {
@@ -57,7 +58,7 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
     try {
       final kitsuId = await AniListService.getKitsuId(widget.anime.idMal);
       if (kitsuId != null) {
-        final res = await http.get(Uri.parse('https://kitsu.io/api/edge/anime/$kitsuId?fields[anime]=episodeCount'));
+        final res = await ApiClient.get(Uri.parse('https://kitsu.io/api/edge/anime/$kitsuId?fields[anime]=episodeCount'));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
           final count = data['data']?['attributes']?['episodeCount'];
@@ -66,7 +67,9 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
           }
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      reportError(e, st, reason: 'Total de episodios');
+    }
   }
 
   Future<void> _handleEpisodeToggle(int ep, bool currentlyWatched, int? totalEps) async {

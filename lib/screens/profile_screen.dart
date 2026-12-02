@@ -138,7 +138,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final key = ids.join(',');
                 if (_animesKey != key) {
                   _animesKey = key;
-                  // shortcut: getAnimesByIds trae como mucho 50 animes, igual que Mi Lista; paginar si las listas crecen.
                   _animesFuture = AniListService.getAnimesByIds(ids);
                 }
                 return FutureBuilder<List<Anime>>(
