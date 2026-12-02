@@ -26,6 +26,10 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
   int get idMal => widget.idMal;
 
+  // Último valor conocido: al redimensionar el stream se vuelve a crear y así el botón no parpadea.
+  bool? _lastIsFav;
+  String? _lastStatus;
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width >= kBpDesktop;
@@ -278,8 +282,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   ),
                   StreamBuilder<bool>(
                     stream: FirebaseService.isFavoriteStream(idMal),
+                    initialData: _lastIsFav,
                     builder: (context, favSnapshot) {
-                      final isFav = favSnapshot.data ?? false;
+                      final isFav = _lastIsFav = favSnapshot.data ?? false;
                       return _circleButton(
                         icon: isFav ? Icons.favorite : Icons.favorite_border,
                         color: isFav ? MiteruColors.brand : MiteruColors.onScrim,
@@ -554,8 +559,9 @@ class _DetailsScreenState extends State<DetailsScreen> {
   Widget _buildAddButton(BuildContext context, Anime anime) {
     return StreamBuilder<String?>(
       stream: FirebaseService.favoriteStatusStream(anime.idMal),
+      initialData: _lastStatus,
       builder: (context, snapshot) {
-        final status = snapshot.data;
+        final status = _lastStatus = snapshot.data;
         final isInList = status != null;
         
         String label = 'Añadir a Mi Lista';
