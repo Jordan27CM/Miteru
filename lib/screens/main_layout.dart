@@ -4,6 +4,7 @@ import 'home_screen.dart';
 import 'search_screen.dart';
 import 'my_list_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/miteru_ui.dart';
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -42,22 +43,69 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
+  /// Pestaña de la barra superior (escritorio ancho).
+  Widget _topTab(int index, IconData icon, IconData selectedIcon, String label) {
+    final selected = _currentIndex == index;
+    return Semantics(
+      selected: selected,
+      child: TextButton.icon(
+        onPressed: () => setState(() => _currentIndex = index),
+        icon: Icon(selected ? selectedIcon : icon, size: 20),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          foregroundColor: selected ? MiteruColors.brandText : MiteruColors.inkMuted,
+          backgroundColor: selected ? MiteruColors.brandSoft : null,
+          textStyle: TextStyle(fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: const StadiumBorder(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width >= 600;
+    final width = MediaQuery.sizeOf(context).width;
+    // Escritorio ancho: barra superior. Tablet: barra lateral. Móvil: barra inferior.
+    final isWide = width >= kBpDesktop;
+    final isDesktop = width >= 600;
 
     return Scaffold(
       backgroundColor: MiteruColors.bg000, // Fondo base
       
-      appBar: AppBar(
-        title: _buildLogo(),
-        centerTitle: true, // Siempre centrado (Web y Celular)
-        backgroundColor: MiteruColors.bg000,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: isWide
+          ? AppBar(
+              backgroundColor: MiteruColors.bg100,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              toolbarHeight: 64,
+              shape: const Border(bottom: BorderSide(color: MiteruColors.line)),
+              titleSpacing: 0,
+              title: ContentWidth(
+                child: Row(
+                  children: [
+                    _buildLogo(),
+                    const SizedBox(width: 32),
+                    _topTab(0, Icons.home_outlined, Icons.home_rounded, 'Inicio'),
+                    const SizedBox(width: 4),
+                    _topTab(1, Icons.search_rounded, Icons.search_rounded, 'Buscar'),
+                    const SizedBox(width: 4),
+                    _topTab(2, Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'Mi Lista'),
+                    const SizedBox(width: 4),
+                    _topTab(3, Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+                  ],
+                ),
+              ),
+            )
+          : AppBar(
+              title: _buildLogo(),
+              centerTitle: true, // Siempre centrado (tablet y celular)
+              backgroundColor: MiteruColors.bg000,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+            ),
 
-      body: isDesktop
+      body: isDesktop && !isWide
           ? Row(
               children: [
                 NavigationRail(
