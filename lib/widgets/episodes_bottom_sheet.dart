@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'package:translator/translator.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
@@ -159,7 +160,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1a1a24),
+                  color: MiteruColors.bg100,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white12),
                 ),
@@ -187,8 +188,8 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                 errorBuilder: (c, e, s) => Container(
                                   width: double.infinity,
                                   height: 200,
-                                  color: Colors.grey.shade900,
-                                  child: const Icon(Icons.broken_image, color: Colors.white54, size: 40),
+                                  color: MiteruColors.bg200,
+                                  child: const Icon(Icons.broken_image, color: MiteruColors.inkFaint, size: 40),
                                 ),
                               ),
                             ),
@@ -196,7 +197,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                           Padding(
                             padding: const EdgeInsets.all(8.0),
                             child: IconButton(
-                              icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                              icon: const Icon(Icons.close, color: MiteruColors.ink, size: 28),
                               style: IconButton.styleFrom(backgroundColor: Colors.black54),
                               onPressed: () => Navigator.pop(context),
                             ),
@@ -214,11 +215,11 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                               runSpacing: 8,
                               children: [
                                 if (ep['score'] != null) 
-                                  _buildBadge(Icons.star, '${ep['score']}', Colors.amber),
-                                _buildBadge(Icons.access_time, '${ep['length'] ?? widget.anime.duration ?? "??"}m', Colors.white70),
-                                _buildBadge(Icons.calendar_today, airDateStr, Colors.white70),
+                                  _buildBadge(Icons.star, '${ep['score']}', MiteruColors.score),
+                                _buildBadge(Icons.access_time, '${ep['length'] ?? widget.anime.duration ?? "??"}m', MiteruColors.inkMuted),
+                                _buildBadge(Icons.calendar_today, airDateStr, MiteruColors.inkMuted),
                                 if (ep['filler'] == true) 
-                                  _buildBadge(Icons.warning_amber_rounded, 'Relleno', Colors.redAccent),
+                                  _buildBadge(Icons.warning_amber_rounded, 'Relleno', MiteruColors.danger),
                                 if (ep['recap'] == true) 
                                   _buildBadge(Icons.history, 'Resumen', Colors.orangeAccent),
                               ],
@@ -227,13 +228,13 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                             // Títulos
                             Text(
                               ep['title'] ?? 'Episodio ${ep['number'] ?? ""}',
-                              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                              style: const TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold),
                             ),
                             if (ep['titleJapanese'] != null || ep['titleRomaji'] != null) ...[
                               const SizedBox(height: 4),
                               Text(
                                 '${ep['titleJapanese'] ?? ''} ${ep['titleRomaji'] != null ? '(${ep['titleRomaji']})' : ''}',
-                                style: const TextStyle(color: Colors.white54, fontSize: 13, fontStyle: FontStyle.italic),
+                                style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 13, fontStyle: FontStyle.italic),
                               ),
                             ],
                             const SizedBox(height: 16),
@@ -244,11 +245,11 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
                                   icon: isTranslating 
-                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blueAccent))
-                                      : const Icon(Icons.translate, color: Colors.blueAccent, size: 18),
-                                  label: Text(isTranslating ? 'Traduciendo...' : 'Traducir', style: const TextStyle(color: Colors.blueAccent)),
+                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.brand))
+                                      : const Icon(Icons.translate, color: MiteruColors.brand, size: 18),
+                                  label: Text(isTranslating ? 'Traduciendo...' : 'Traducir', style: const TextStyle(color: MiteruColors.brand)),
                                   style: TextButton.styleFrom(
-                                    backgroundColor: Colors.blueAccent.withOpacity(0.1),
+                                    backgroundColor: MiteruColors.brand.withOpacity(0.1),
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     minimumSize: Size.zero,
                                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -275,7 +276,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                             // Sinopsis
                             Text(
                               currentSynopsis,
-                              style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),
+                              style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14, height: 1.5),
                             ),
                           ],
                         ),
@@ -295,7 +296,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF0e0e11),
+        color: MiteruColors.bg000,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -309,9 +310,9 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Episodios Oficiales', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('Episodios Oficiales', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold)),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white54),
+                  icon: const Icon(Icons.close, color: MiteruColors.inkFaint),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -321,9 +322,9 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
           // Lista
           Expanded(
             child: _isLoading 
-                ? const Center(child: CircularProgressIndicator(color: Colors.blueAccent))
+                ? const Center(child: CircularProgressIndicator(color: MiteruColors.brand))
                 : _episodes.isEmpty
-                    ? const Center(child: Text('No se encontraron episodios.', style: TextStyle(color: Colors.white54)))
+                    ? const Center(child: Text('No se encontraron episodios.', style: TextStyle(color: MiteruColors.inkFaint)))
                     : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.all(16),
@@ -332,7 +333,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                           if (index == _episodes.length) {
                             return const Padding(
                               padding: EdgeInsets.symmetric(vertical: 32),
-                              child: Center(child: CircularProgressIndicator(color: Colors.blueAccent)),
+                              child: Center(child: CircularProgressIndicator(color: MiteruColors.brand)),
                             );
                           }
                           
@@ -368,8 +369,8 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                             errorBuilder: (c, e, s) => Container(
                                               width: 140,
                                               height: 80,
-                                              color: Colors.grey.shade900,
-                                              child: const Icon(Icons.broken_image, color: Colors.white54),
+                                              color: MiteruColors.bg200,
+                                              child: const Icon(Icons.broken_image, color: MiteruColors.inkFaint),
                                             ),
                                           ),
                                         ),
@@ -383,7 +384,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                         ),
                                         child: Text(
                                           '${ep['length'] ?? widget.anime.duration ?? "??"}m',
-                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                          style: const TextStyle(color: MiteruColors.ink, fontSize: 10, fontWeight: FontWeight.bold),
                                         ),
                                       ),
                                     ],
@@ -396,7 +397,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                       children: [
                                         Text(
                                           ep['title'] ?? 'Episodio ${ep['number'] ?? ""}',
-                                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                          style: const TextStyle(color: MiteruColors.ink, fontSize: 14, fontWeight: FontWeight.bold),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -404,7 +405,7 @@ class _EpisodesBottomSheetState extends State<EpisodesBottomSheet> {
                                           const SizedBox(height: 6),
                                           Text(
                                             ep['synopsis'],
-                                            style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12),
+                                            style: TextStyle(color: MiteruColors.ink.withOpacity(0.7), fontSize: 12),
                                             maxLines: 3,
                                             overflow: TextOverflow.ellipsis,
                                           ),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/episodes_modal.dart';
+import '../widgets/episode_tracker_dialog.dart';
 
 class DetailsScreen extends StatelessWidget {
   final int idMal;
@@ -13,11 +15,11 @@ class DetailsScreen extends StatelessWidget {
   const DetailsScreen({super.key, required this.idMal, required this.initialHexColor});
 
   Color _hexToColor(String code) {
-    if (code.isEmpty || !code.startsWith('#')) return Colors.deepPurple;
+    if (code.isEmpty || !code.startsWith('#')) return MiteruColors.brand;
     try {
       return Color(int.parse(code.substring(1, 7), radix: 16) + 0xFF000000);
     } catch (e) {
-      return Colors.deepPurple;
+      return MiteruColors.brand;
     }
   }
 
@@ -48,14 +50,14 @@ class DetailsScreen extends StatelessWidget {
     final isDesktop = MediaQuery.of(context).size.width >= 600;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: MiteruColors.bg000,
       body: FutureBuilder<Anime>(
         future: AniListService.getAnimeDetails(idMal),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: defaultColor));
           } else if (snapshot.hasError) {
-            return Center(child: Text('Ups, algo falló: ${snapshot.error}', style: const TextStyle(color: Colors.white)));
+            return Center(child: Text('Ups, algo falló: ${snapshot.error}', style: const TextStyle(color: MiteruColors.ink)));
           }
 
           final anime = snapshot.data!;
@@ -80,8 +82,8 @@ class DetailsScreen extends StatelessWidget {
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                         colors: [
-                          const Color(0xFF0F172A), 
-                          const Color(0xFF0F172A).withOpacity(0.8), 
+                          MiteruColors.bg000, 
+                          MiteruColors.bg000.withOpacity(0.8), 
                           Colors.transparent
                         ],
                         stops: const [0.0, 0.4, 1.0],
@@ -102,7 +104,7 @@ class DetailsScreen extends StatelessWidget {
                             CircleAvatar(
                               backgroundColor: Colors.black45,
                               child: IconButton(
-                                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                                icon: const Icon(Icons.arrow_back, color: MiteruColors.ink),
                                 onPressed: () => Navigator.pop(context),
                               ),
                             ),
@@ -113,7 +115,7 @@ class DetailsScreen extends StatelessWidget {
                                 return CircleAvatar(
                                   backgroundColor: Colors.black45,
                                   child: IconButton(
-                                    icon: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? Colors.redAccent : Colors.white),
+                                    icon: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? MiteruColors.brand : MiteruColors.ink),
                                     onPressed: () async {
                                       try {
                                         if (isFav) {
@@ -124,12 +126,12 @@ class DetailsScreen extends StatelessWidget {
                                         } else {
                                           await FirebaseService.addFavorite(idMal);
                                           if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Añadido a Favoritos', style: TextStyle(color: Colors.white)), backgroundColor: Colors.green));
+                                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Añadido a Favoritos', style: TextStyle(color: MiteruColors.ink)), backgroundColor: MiteruColors.success));
                                           }
                                         }
                                       } catch (e) {
                                         if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.redAccent));
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: MiteruColors.danger));
                                         }
                                       }
                                     },
@@ -162,9 +164,9 @@ class DetailsScreen extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              Expanded(child: _buildStatColumn(Icons.star_rounded, Colors.amber, anime.averageScore != null ? '${anime.averageScore}%' : 'N/A', 'Puntuación')),
-                              Expanded(child: _buildStatColumn(Icons.tv_rounded, Colors.blueAccent, anime.episodes != null ? '${anime.episodes}' : 'TBA', 'Episodios')),
-                              Expanded(child: _buildStatColumn(Icons.info_outline_rounded, Colors.greenAccent, _translateStatus(anime.status), 'Estado')),
+                              Expanded(child: _buildStatColumn(Icons.star_rounded, MiteruColors.score, anime.averageScore != null ? '${anime.averageScore}%' : 'N/A', 'Puntuación')),
+                              Expanded(child: _buildStatColumn(Icons.tv_rounded, MiteruColors.brand, anime.episodes != null ? '${anime.episodes}' : 'TBA', 'Episodios')),
+                              Expanded(child: _buildStatColumn(Icons.info_outline_rounded, MiteruColors.success, _translateStatus(anime.status), 'Estado')),
                             ],
                           ),
                           const SizedBox(height: 32),
@@ -182,11 +184,11 @@ class DetailsScreen extends StatelessWidget {
                               ),
                               child: Column(
                                 children: [
-                                  const Icon(Icons.timer, color: Colors.white70),
+                                  const Icon(Icons.timer, color: MiteruColors.inkMuted),
                                   const SizedBox(height: 8),
                                   Text(
                                     'Próximo episodio en ${_formatTimeUntil(anime.nextEpisodeTime!)}',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -198,7 +200,7 @@ class DetailsScreen extends StatelessWidget {
                               spacing: 8,
                               runSpacing: 8,
                               children: anime.genres!.map((genre) => Chip(
-                                label: Text(genre, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                                label: Text(genre, style: const TextStyle(color: MiteruColors.ink, fontSize: 12, fontWeight: FontWeight.w600)),
                                 backgroundColor: dominantColor.withOpacity(0.2),
                                 side: BorderSide(color: dominantColor.withOpacity(0.5), width: 1),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -209,45 +211,45 @@ class DetailsScreen extends StatelessWidget {
 
                           // REPRODUCTOR DE TRÁILER INTEGRADO
                           if (anime.trailerId != null) ...[
-                            const Text('Tráiler', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                            const Text('Tráiler', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 12),
                             _TrailerPlayer(trailerId: anime.trailerId!),
                             const SizedBox(height: 32),
                           ],
 
                           // SINOPSIS
-                          const Text('Sinopsis', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                          const Text('Sinopsis', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 12),
                           _ExpandableSynopsis(text: cleanDesc),
                           const SizedBox(height: 32),
 
                           // FICHA TÉCNICA
-                          const Text('Ficha Técnica', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                          const Text('Ficha Técnica', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 12),
                           Wrap(
                             spacing: 12,
                             runSpacing: 12,
                             children: [
                               if (anime.popularityRank != null)
-                                _buildInfoChip(Icons.emoji_events_rounded, 'Top #${anime.popularityRank} Popular', color: Colors.amber),
+                                _buildInfoChip(Icons.emoji_events_rounded, 'Top #${anime.popularityRank} Popular', color: MiteruColors.score),
                               _buildInfoChip(Icons.video_library_rounded, anime.format ?? 'Desconocido'),
                               if (anime.seasonYear != null)
                                 _buildInfoChip(Icons.calendar_month_rounded, '${anime.season ?? ""} ${anime.seasonYear}'),
                               if (anime.studio != null) 
                                 _buildInfoChip(Icons.business_rounded, anime.studio!),
                               if (anime.isAdult == true)
-                                _buildInfoChip(Icons.warning_rounded, '18+ Adulto', color: Colors.redAccent),
+                                _buildInfoChip(Icons.warning_rounded, '18+ Adulto', color: MiteruColors.danger),
                               if (anime.isAdult == false)
                                 _buildInfoChip(Icons.child_care_rounded, '13+ Adolescentes'),
                             ],
                           ),
                           const SizedBox(height: 16),
                           if (anime.director != null) ...[
-                            Text('Director: ${anime.director}', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                            Text('Director: ${anime.director}', style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14)),
                             const SizedBox(height: 4),
                           ],
                           if (anime.musician != null) ...[
-                            Text('Música: ${anime.musician}', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                            Text('Música: ${anime.musician}', style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 14)),
                             const SizedBox(height: 4),
                           ],
                           const SizedBox(height: 32),
@@ -285,8 +287,8 @@ class DetailsScreen extends StatelessWidget {
                                   ),
                                 );
                               },
-                              icon: const Icon(Icons.video_library_rounded, color: Colors.white),
-                              label: const Text('Ver Lista de Episodios', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                              icon: const Icon(Icons.video_library_rounded, color: MiteruColors.ink),
+                              label: const Text('Ver Lista de Episodios', style: TextStyle(color: MiteruColors.ink, fontSize: 16, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: dominantColor,
                                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -300,7 +302,7 @@ class DetailsScreen extends StatelessWidget {
 
                           // PERSONAJES
                           if (anime.characters != null && anime.characters!.isNotEmpty) ...[
-                            const Text('Personajes Principales', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                            const Text('Personajes Principales', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 16),
                             SizedBox(
                               height: 160,
@@ -322,15 +324,15 @@ class DetailsScreen extends StatelessWidget {
                                             height: 80,
                                             fit: BoxFit.cover,
                                             errorBuilder: (context, error, stackTrace) => Container(
-                                              width: 80, height: 80, color: Colors.grey.shade800,
-                                              child: const Icon(Icons.person, color: Colors.white),
+                                              width: 80, height: 80, color: MiteruColors.bg200,
+                                              child: const Icon(Icons.person, color: MiteruColors.ink),
                                             ),
                                           ),
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
                                           char['name']!,
-                                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                          style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
                                           textAlign: TextAlign.center,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
@@ -346,7 +348,7 @@ class DetailsScreen extends StatelessWidget {
 
                           // CRONOLOGÍA / RELACIONES
                           if (anime.relations != null && anime.relations!.isNotEmpty) ...[
-                            const Text('Animes Relacionados', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                            const Text('Animes Relacionados', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 16),
                             SizedBox(
                               height: 250,
@@ -384,7 +386,7 @@ class DetailsScreen extends StatelessWidget {
                                               height: 160,
                                               fit: BoxFit.cover,
                                               errorBuilder: (context, error, stackTrace) => Container(
-                                                width: 120, height: 160, color: Colors.grey.shade800,
+                                                width: 120, height: 160, color: MiteruColors.bg200,
                                               ),
                                             ),
                                           ),
@@ -395,12 +397,12 @@ class DetailsScreen extends StatelessWidget {
                                               color: dominantColor,
                                               borderRadius: BorderRadius.circular(4),
                                             ),
-                                            child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                            child: Text(label, style: const TextStyle(color: MiteruColors.ink, fontSize: 10, fontWeight: FontWeight.bold)),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
                                             rel['title']!,
-                                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -416,7 +418,7 @@ class DetailsScreen extends StatelessWidget {
 
                           // RECOMENDACIONES
                           if (anime.recommendations != null && anime.recommendations!.isNotEmpty) ...[
-                            const Text('Si te gustó este, te recomendamos:', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                            const Text('Si te gustó este, te recomendamos:', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 16),
                             SizedBox(
                               height: 220, // Aumentado para evitar overflow con títulos de 2 líneas
@@ -451,14 +453,14 @@ class DetailsScreen extends StatelessWidget {
                                               height: 160,
                                               fit: BoxFit.cover,
                                               errorBuilder: (context, error, stackTrace) => Container(
-                                                width: 120, height: 160, color: Colors.grey.shade800,
+                                                width: 120, height: 160, color: MiteruColors.bg200,
                                               ),
                                             ),
                                           ),
                                           const SizedBox(height: 8),
                                           Text(
                                             rec['title']!,
-                                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 12),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -517,11 +519,11 @@ class DetailsScreen extends StatelessWidget {
     }
   }
 
-  Widget _buildInfoChip(IconData icon, String text, {Color color = Colors.white70}) {
+  Widget _buildInfoChip(IconData icon, String text, {Color color = MiteruColors.inkMuted}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: MiteruColors.ink.withOpacity(0.05),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -554,12 +556,12 @@ class DetailsScreen extends StatelessWidget {
             children: [
               Text(
                 anime.title,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32, height: 1.1),
+                style: miteruDisplay(fontSize: 32),
               ),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
-                child: _buildAddButton(context, anime.idMal, dominantColor),
+                child: _buildAddButton(context, anime, dominantColor),
               ),
             ],
           ),
@@ -584,12 +586,12 @@ class DetailsScreen extends StatelessWidget {
         Text(
           anime.title,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 26, height: 1.2),
+          style: miteruDisplay(fontSize: 26),
         ),
         const SizedBox(height: 24),
         SizedBox(
           width: double.infinity,
-          child: _buildAddButton(context, anime.idMal, dominantColor),
+          child: _buildAddButton(context, anime, dominantColor),
         ),
       ],
     );
@@ -609,48 +611,145 @@ class DetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAddButton(BuildContext context, int idMal, Color color) {
-    return StreamBuilder<bool>(
-      stream: FirebaseService.isFavoriteStream(idMal),
+  Widget _buildAddButton(BuildContext context, Anime anime, Color color) {
+    return StreamBuilder<String?>(
+      stream: FirebaseService.favoriteStatusStream(anime.idMal),
       builder: (context, snapshot) {
-        final isFavorite = snapshot.data ?? false;
+        final status = snapshot.data;
+        final isInList = status != null;
         
-        return ElevatedButton.icon(
-          onPressed: () async {
-            if (FirebaseService.currentUser == null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Ve a la pestaña Perfil para iniciar sesión.'),
-                  backgroundColor: Colors.redAccent,
-                )
-              );
-              return;
-            }
-            try {
-              if (isFavorite) {
-                await FirebaseService.removeFavorite(idMal);
-              } else {
-                await FirebaseService.addFavorite(idMal);
-              }
-            } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent)
-              );
-            }
-          },
-          icon: Icon(isFavorite ? Icons.bookmark_added_rounded : Icons.bookmark_add_rounded, size: 22),
-          label: Text(
-            isFavorite ? 'En Mi Lista' : 'Añadir a Mi Lista', 
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isFavorite ? Colors.green.shade600 : color,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        String label = 'Añadir a Mi Lista';
+        IconData icon = Icons.bookmark_add_rounded;
+        Color btnColor = color;
+        
+        if (isInList) {
+          switch (status) {
+            case 'watching':
+              label = 'Viendo';
+              icon = Icons.play_circle_outline_rounded;
+              btnColor = MiteruColors.brand;
+              break;
+            case 'completed':
+              label = 'Completado';
+              icon = Icons.check_circle_outline_rounded;
+              btnColor = MiteruColors.success;
+              break;
+            case 'to_watch':
+            default:
+              label = 'Por ver';
+              icon = Icons.bookmark_added_rounded;
+              btnColor = MiteruColors.lineStrong;
+              break;
+          }
+        }
+        
+        return Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  if (FirebaseService.currentUser == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Ve a la pestaña Perfil para iniciar sesión.'),
+                        backgroundColor: MiteruColors.danger,
+                      )
+                    );
+                    return;
+                  }
+                  _showStatusBottomSheet(context, anime.idMal, status);
+                },
+                icon: Icon(icon, size: 22),
+                label: Text(
+                  label, 
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: btnColor,
+                  foregroundColor: MiteruColors.ink,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: MiteruColors.ink.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: IconButton(
+                icon: const Icon(Icons.checklist_rounded, color: MiteruColors.ink),
+                tooltip: 'Rastreador de Episodios',
+                onPressed: () => EpisodeTrackerDialog.show(context, anime),
+              ),
+            ),
+          ],
+        );
+      }
+    );
+  }
+
+  void _showStatusBottomSheet(BuildContext context, int idMal, String? currentStatus) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return Dialog(
+          backgroundColor: MiteruColors.bg100,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Estado en Mi Lista', style: TextStyle(color: MiteruColors.ink, fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  _buildStatusTile(context, idMal, currentStatus, 'to_watch', 'Por ver', Icons.bookmark_outline_rounded, MiteruColors.inkMuted),
+                  _buildStatusTile(context, idMal, currentStatus, 'watching', 'Viendo', Icons.play_circle_outline_rounded, MiteruColors.brand),
+                  _buildStatusTile(context, idMal, currentStatus, 'completed', 'Completado', Icons.check_circle_outline_rounded, MiteruColors.success),
+                  if (currentStatus != null) ...[
+                    const Divider(color: Colors.white12, height: 24),
+                    ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      leading: const Icon(Icons.delete_outline_rounded, color: MiteruColors.danger),
+                      title: const Text('Eliminar de Mi Lista', style: TextStyle(color: MiteruColors.danger)),
+                      onTap: () async {
+                        Navigator.pop(context);
+                        await FirebaseService.removeFavorite(idMal);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       }
+    );
+  }
+
+  Widget _buildStatusTile(BuildContext context, int idMal, String? currentStatus, String value, String title, IconData icon, Color color) {
+    final isSelected = currentStatus == value;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isSelected ? color.withOpacity(0.5) : Colors.transparent),
+      ),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        leading: Icon(icon, color: isSelected ? color : MiteruColors.inkFaint),
+        title: Text(title, style: TextStyle(color: isSelected ? color : MiteruColors.ink, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+        trailing: isSelected ? Icon(Icons.check_circle_rounded, color: color) : null,
+        onTap: () async {
+          Navigator.pop(context);
+          await FirebaseService.addFavorite(idMal, status: value);
+        },
+      ),
     );
   }
 
@@ -661,7 +760,7 @@ class DetailsScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           value, 
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold, fontSize: 16),
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -669,7 +768,7 @@ class DetailsScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label, 
-          style: const TextStyle(color: Colors.white54, fontSize: 13, fontWeight: FontWeight.w600),
+          style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 13, fontWeight: FontWeight.w600),
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -739,7 +838,7 @@ class _TrailerPlayerState extends State<_TrailerPlayer> {
                   child: CircleAvatar(
                     backgroundColor: Colors.black54,
                     child: IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white, size: 24),
+                      icon: const Icon(Icons.close, color: MiteruColors.ink, size: 24),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),
@@ -778,7 +877,7 @@ class _TrailerPlayerState extends State<_TrailerPlayer> {
                     const Center(
                       child: Icon(
                         Icons.play_circle_fill_rounded,
-                        color: Colors.white,
+                        color: MiteruColors.ink,
                         size: 64,
                       ),
                     ),
@@ -798,7 +897,7 @@ class _TrailerPlayerState extends State<_TrailerPlayer> {
                     child: CircleAvatar(
                       backgroundColor: Colors.black54,
                       child: IconButton(
-                        icon: const Icon(Icons.fullscreen, color: Colors.white),
+                        icon: const Icon(Icons.fullscreen, color: MiteruColors.ink),
                         onPressed: _openFullscreen,
                       ),
                     ),
@@ -832,7 +931,7 @@ class _ExpandableSynopsisState extends State<_ExpandableSynopsis> {
           alignment: Alignment.topCenter,
           child: Text(
             widget.text,
-            style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.6),
+            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 15, height: 1.6),
             textAlign: TextAlign.justify,
             maxLines: _isExpanded ? null : 4,
             overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -843,7 +942,7 @@ class _ExpandableSynopsisState extends State<_ExpandableSynopsis> {
           onTap: () => setState(() => _isExpanded = !_isExpanded),
           child: Text(
             _isExpanded ? 'Mostrar menos' : 'Leer más...',
-            style: const TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold, fontSize: 14),
+            style: const TextStyle(color: MiteruColors.brand, fontWeight: FontWeight.bold, fontSize: 14),
           ),
         ),
       ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'screens/landing_screen.dart';
+import 'theme/miteru_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,13 +20,7 @@ class MiteruApp extends StatelessWidget {
     return MaterialApp(
       title: 'Miteru',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark, 
-        ),
-        useMaterial3: true,
-      ),
+      theme: miteruTheme(),
       home: const LandingScreen(),
     );
   }

@@ -99,10 +99,10 @@ class FirebaseService {
     return _db.ref('users/${user.uid}/favorites');
   }
 
-  static Future<void> addFavorite(int idMal) async {
+  static Future<void> addFavorite(int idMal, {String status = 'to_watch'}) async {
     final ref = _userFavoritesRef();
     if (ref == null) throw Exception('Debes iniciar sesión para guardar animes.');
-    await ref.child(idMal.toString()).set(true);
+    await ref.child(idMal.toString()).set(status);
   }
 
   static Future<void> removeFavorite(int idMal) async {
@@ -111,12 +111,23 @@ class FirebaseService {
     await ref.child(idMal.toString()).remove();
   }
 
+  static Stream<String?> favoriteStatusStream(int idMal) {
+    final ref = _userFavoritesRef();
+    if (ref == null) return Stream.value(null);
+    
+    return ref.child(idMal.toString()).onValue.map((event) {
+      if (event.snapshot.value == null) return null;
+      if (event.snapshot.value == true) return 'to_watch';
+      return event.snapshot.value.toString();
+    });
+  }
+
   static Stream<bool> isFavoriteStream(int idMal) {
     final ref = _userFavoritesRef();
     if (ref == null) return Stream.value(false);
     
     return ref.child(idMal.toString()).onValue.map((event) {
-      return event.snapshot.value == true;
+      return event.snapshot.value != null;
     });
   }
 
@@ -130,6 +141,29 @@ class FirebaseService {
       return data.keys.map((k) => int.parse(k.toString())).toList();
     }
     return [];
+  }
+
+  static Future<Map<int, String>> getMyList() async {
+    final ref = _userFavoritesRef();
+    if (ref == null) return {};
+    
+    final snapshot = await ref.get();
+    if (snapshot.exists) {
+      final data = snapshot.value as Map<dynamic, dynamic>;
+      Map<int, String> result = {};
+      data.forEach((key, value) {
+        int id = int.parse(key.toString());
+        if (value == true) {
+          result[id] = 'to_watch';
+        } else if (value is String) {
+          result[id] = value;
+        } else {
+          result[id] = 'to_watch';
+        }
+      });
+      return result;
+    }
+    return {};
   }
 
   // --- SEGUIMIENTO DE EPISODIOS ---
@@ -157,9 +191,51 @@ class FirebaseService {
     
     final snapshot = await ref.get();
     if (snapshot.exists) {
-      final data = snapshot.value as Map<dynamic, dynamic>;
-      return data.keys.map((k) => int.parse(k.toString())).toList();
+      final val = snapshot.value;
+      if (val is List) {
+        List<int> watched = [];
+        for (int i = 0; i < val.length; i++) {
+          if (val[i] != null) watched.add(i);
+        }
+        return watched;
+      } else if (val is Map) {
+        return val.keys.map((k) => int.parse(k.toString())).toList();
+      }
     }
     return [];
+  }
+
+  static Stream<List<int>> getWatchedEpisodesStream(int idMal) {
+    final ref = _userWatchedRef(idMal);
+    if (ref == null) return Stream.value([]);
+    
+    return ref.onValue.map((event) {
+      if (event.snapshot.value == null) return [];
+      
+      final val = event.snapshot.value;
+      if (val is List) {
+        List<int> watched = [];
+        for (int i = 0; i < val.length; i++) {
+          if (val[i] != null) watched.add(i);
+        }
+        return watched;
+      } else if (val is Map) {
+        return val.keys.map((k) => int.parse(k.toString())).toList();
+      }
+      return [];
+    });
+  }
+
+  static Future<void> markEpisodesUpTo(int idMal, int upToEpisode) async {
+    final ref = _userWatchedRef(idMal);
+    if (ref == null) throw Exception('Debes iniciar sesión para guardar tu progreso.');
+    
+    // Create a map of updates
+    Map<String, dynamic> updates = {};
+    for (int i = 1; i <= upToEpisode; i++) {
+      updates[i.toString()] = true;
+    }
+    
+    await ref.update(updates);
   }
 }

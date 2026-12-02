@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
 import '../services/firebase_service.dart';
+import '../widgets/episode_tracker_dialog.dart';
 import 'details_screen.dart';
+import '../widgets/miteru_ui.dart';
 
 class MyListScreen extends StatefulWidget {
   const MyListScreen({super.key});
@@ -13,30 +16,24 @@ class MyListScreen extends StatefulWidget {
 }
 
 class _MyListScreenState extends State<MyListScreen> {
-  Color _hexToColor(String code) {
-    if (code.isEmpty || !code.startsWith('#')) return Colors.deepPurple;
-    try {
-      return Color(int.parse(code.substring(1, 7), radix: 16) + 0xFF000000);
-    } catch (e) {
-      return Colors.deepPurple;
-    }
-  }
+  /// Filtro de estado: 'all', 'watching', 'to_watch' o 'completed'.
+  String _filter = 'all';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: MiteruColors.bg000,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: MiteruColors.bg000,
         elevation: 0,
-        title: const Text('Mi Lista', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text('Mi Lista', style: TextStyle(color: MiteruColors.ink, fontWeight: FontWeight.bold)),
         centerTitle: false,
       ),
       body: StreamBuilder<User?>(
         stream: FirebaseService.authStateChanges,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Colors.deepPurpleAccent));
+            return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
           }
 
           final user = snapshot.data;
@@ -57,7 +54,7 @@ class _MyListScreenState extends State<MyListScreen> {
         children: [
           const Icon(Icons.bookmark_outline_rounded, size: 80, color: Colors.white24),
           const SizedBox(height: 16),
-          const Text('Inicia sesión para ver tus favoritos', style: TextStyle(color: Colors.white54, fontSize: 16)),
+          const Text('Inicia sesión para ver tus favoritos', style: TextStyle(color: MiteruColors.inkFaint, fontSize: 16)),
           const SizedBox(height: 32),
           ElevatedButton.icon(
             onPressed: () {
@@ -68,8 +65,8 @@ class _MyListScreenState extends State<MyListScreen> {
             icon: const Icon(Icons.person),
             label: const Text('Ir al Perfil'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurpleAccent,
-              foregroundColor: Colors.white,
+              backgroundColor: MiteruColors.brand,
+              foregroundColor: MiteruColors.onBrand,
             ),
           )
         ],
@@ -78,14 +75,15 @@ class _MyListScreenState extends State<MyListScreen> {
   }
 
   Widget _buildListView() {
-    return FutureBuilder<List<int>>(
-      future: FirebaseService.getFavoriteIds(),
+    return FutureBuilder<Map<int, String>>(
+      future: FirebaseService.getMyList(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: Colors.deepPurpleAccent));
+          return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
         }
         
-        final ids = snapshot.data ?? [];
+        final myListMap = snapshot.data ?? {};
+        final ids = myListMap.keys.toList();
         if (ids.isEmpty) {
           return const Center(
             child: Column(
@@ -93,7 +91,7 @@ class _MyListScreenState extends State<MyListScreen> {
               children: [
                 Icon(Icons.inbox_rounded, size: 80, color: Colors.white24),
                 SizedBox(height: 16),
-                Text('Aún no tienes animes guardados', style: TextStyle(color: Colors.white54, fontSize: 16)),
+                Text('Aún no tienes animes guardados', style: TextStyle(color: MiteruColors.inkFaint, fontSize: 16)),
               ],
             ),
           );
@@ -103,34 +101,66 @@ class _MyListScreenState extends State<MyListScreen> {
           future: AniListService.getAnimesByIds(ids),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: Colors.deepPurpleAccent));
+              return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
             }
             if (snapshot.hasError) {
-              return Center(child: Text('Error al cargar: \${snapshot.error}', style: const TextStyle(color: Colors.white)));
+              return Center(child: Text('Error al cargar: ${snapshot.error}', style: const TextStyle(color: MiteruColors.ink)));
             }
 
             final animes = snapshot.data ?? [];
-            int crossAxisCount = MediaQuery.of(context).size.width > 1000 
-                ? 5 : (MediaQuery.of(context).size.width > 600 ? 4 : 2);
+            String statusOf(Anime a) => myListMap[a.idMal] ?? 'to_watch';
+            final visible = _filter == 'all' ? animes : animes.where((a) => statusOf(a) == _filter).toList();
+            final screenWidth = MediaQuery.sizeOf(context).width;
 
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: GridView.builder(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.only(top: 16, bottom: 40),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  childAspectRatio: 0.65,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+            return Column(
+              children: [
+                ContentWidth(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(top: 8, bottom: 16),
+                    child: Row(
+                      children: [
+                        for (final f in const [('all', 'Todos'), ('watching', 'Viendo'), ('to_watch', 'Por ver'), ('completed', 'Completado')])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('${f.$2} · ${f.$1 == 'all' ? animes.length : animes.where((a) => statusOf(a) == f.$1).length}'),
+                              selected: _filter == f.$1,
+                              showCheckmark: false,
+                              labelStyle: TextStyle(
+                                color: _filter == f.$1 ? MiteruColors.brandText : MiteruColors.ink,
+                                fontWeight: _filter == f.$1 ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                              onSelected: (_) => setState(() => _filter = f.$1),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-                itemCount: animes.length,
-                itemBuilder: (context, index) {
-                  final anime = animes[index];
-                  final dominantColor = _hexToColor(anime.hexColor);
-                  return _buildAnimeCard(context, anime, dominantColor);
-                },
-              ),
+                Expanded(
+                  child: ContentWidth(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => GridView.builder(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 40),
+                        gridDelegate: animeGridDelegate(constraints.maxWidth, screenWidth: screenWidth),
+                        itemCount: visible.length,
+                        itemBuilder: (context, index) {
+                          final anime = visible[index];
+                          return AnimeCard(
+                            anime: anime,
+                            badge: _buildStatusBadge(statusOf(anime)),
+                            onTap: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (context) => DetailsScreen(idMal: anime.idMal, initialHexColor: anime.hexColor),
+                            )).then((_) => setState(() {})),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         );
@@ -138,56 +168,40 @@ class _MyListScreenState extends State<MyListScreen> {
     );
   }
 
-  Widget _buildAnimeCard(BuildContext context, Anime anime, Color dominantColor) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(
-          builder: (context) => DetailsScreen(idMal: anime.idMal, initialHexColor: anime.hexColor),
-        )).then((_) {
-          setState(() {});
-        });
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(color: dominantColor.withOpacity(0.5), blurRadius: 12, offset: const Offset(0, 8)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.network(anime.coverImage, fit: BoxFit.cover),
-              Positioned(
-                bottom: 0, left: 0, right: 0,
-                child: Container(
-                  height: 100,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [Colors.black.withOpacity(0.95), Colors.black.withOpacity(0.0)],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 12, left: 12, right: 12,
-                child: Text(
-                  anime.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, height: 1.2,
-                    shadows: [Shadow(offset: Offset(0, 2), blurRadius: 4.0, color: Colors.black)],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+  Widget _buildStatusBadge(String status) {
+    Color color;
+    IconData iconData;
+    String text;
+
+    switch (status) {
+      case 'watching':
+        color = MiteruColors.brandText;
+        iconData = Icons.play_circle_outline_rounded;
+        text = 'Viendo';
+        break;
+      case 'completed':
+        color = MiteruColors.success;
+        iconData = Icons.check_circle_outline_rounded;
+        text = 'Completado';
+        break;
+      case 'to_watch':
+      default:
+        color = MiteruColors.onScrim;
+        iconData = Icons.bookmark_outline_rounded;
+        text = 'Por ver';
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: MiteruColors.scrim, borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(iconData, color: color, size: 12),
+          const SizedBox(width: 4),
+          Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+        ],
       ),
     );
   }

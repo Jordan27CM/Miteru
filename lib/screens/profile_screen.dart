@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/firebase_service.dart';
 
@@ -78,12 +79,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: MiteruColors.bg000,
       body: StreamBuilder<User?>(
         stream: FirebaseService.authStateChanges,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Colors.deepPurpleAccent));
+            return const Center(child: CircularProgressIndicator(color: MiteruColors.brand));
           }
 
           final user = snapshot.data;
@@ -105,13 +106,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           const CircleAvatar(
             radius: 60,
-            backgroundColor: Colors.deepPurpleAccent,
-            child: Icon(Icons.person, size: 60, color: Colors.white),
+            backgroundColor: MiteruColors.brand,
+            child: Icon(Icons.person, size: 60, color: MiteruColors.onBrand),
           ),
           const SizedBox(height: 24),
-          const Text('¡Hola, Otaku!', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+          const Text('¡Hola, Otaku!', style: TextStyle(color: MiteruColors.ink, fontSize: 28, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Text(user.email ?? 'Sin correo', style: const TextStyle(color: Colors.white54, fontSize: 16)),
+          Text(user.email ?? 'Sin correo', style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 16)),
           const SizedBox(height: 40),
           ElevatedButton.icon(
             onPressed: () async {
@@ -120,8 +121,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: const Icon(Icons.logout),
             label: const Text('Cerrar Sesión'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
+              backgroundColor: MiteruColors.danger,
+              foregroundColor: MiteruColors.ink,
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -139,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.all(32),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: MiteruColors.ink.withOpacity(0.05),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: Colors.white12),
           ),
@@ -149,17 +150,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Icon(
                 _isLogin ? Icons.lock_person_rounded : Icons.person_add_rounded, 
                 size: 64, 
-                color: Colors.deepPurpleAccent
+                color: MiteruColors.brand
               ),
               const SizedBox(height: 24),
               Text(
                 _isLogin ? 'Bienvenido a Miteru' : 'Crea tu cuenta',
-                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: MiteruColors.ink, fontSize: 24, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
                 _isLogin ? 'Inicia sesión para ver tu lista' : 'Únete para guardar tus favoritos',
-                style: const TextStyle(color: Colors.white54, fontSize: 14),
+                style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 14),
               ),
               const SizedBox(height: 32),
               
@@ -167,21 +168,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.redAccent.withOpacity(0.2), 
+                    color: MiteruColors.danger.withOpacity(0.2), 
                     borderRadius: BorderRadius.circular(8)
                   ),
-                  child: Text(_errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                  child: Text(_errorMessage!, style: const TextStyle(color: MiteruColors.danger, fontSize: 13)),
                 ),
                 const SizedBox(height: 16),
               ],
 
               TextField(
                 controller: _emailController,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: MiteruColors.ink),
                 decoration: InputDecoration(
                   labelText: 'Correo Electrónico',
-                  labelStyle: const TextStyle(color: Colors.white54),
-                  prefixIcon: const Icon(Icons.email_outlined, color: Colors.white54),
+                  labelStyle: const TextStyle(color: MiteruColors.inkFaint),
+                  prefixIcon: const Icon(Icons.email_outlined, color: MiteruColors.inkFaint),
                   filled: true,
                   fillColor: Colors.black26,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -191,12 +192,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 16),
               TextField(
                 controller: _passwordController,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: MiteruColors.ink),
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: 'Contraseña',
-                  labelStyle: const TextStyle(color: Colors.white54),
-                  prefixIcon: const Icon(Icons.lock_outline, color: Colors.white54),
+                  labelStyle: const TextStyle(color: MiteruColors.inkFaint),
+                  prefixIcon: const Icon(Icons.lock_outline, color: MiteruColors.inkFaint),
                   filled: true,
                   fillColor: Colors.black26,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -209,13 +210,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepPurpleAccent,
-                    foregroundColor: Colors.white,
+                    backgroundColor: MiteruColors.brand,
+                    foregroundColor: MiteruColors.onBrand,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: _isLoading 
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.onBrand))
                       : Text(_isLogin ? 'Ingresar' : 'Registrarme', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ),
@@ -229,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
                 child: Text(
                   _isLogin ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Inicia sesión',
-                  style: const TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: MiteruColors.inkMuted),
                 ),
               ),
               const SizedBox(height: 16),
@@ -238,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Expanded(child: Divider(color: Colors.white24, thickness: 1)),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('O', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold)),
+                    child: Text('O', style: TextStyle(color: MiteruColors.inkFaint, fontWeight: FontWeight.bold)),
                   ),
                   Expanded(child: Divider(color: Colors.white24, thickness: 1)),
                 ],
@@ -254,7 +255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor: MiteruColors.ink,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

@@ -15,6 +15,7 @@ class AniListService {
             title { romaji }
             coverImage { large color }
             bannerImage
+            episodes averageScore seasonYear
           }
         }
       }
@@ -31,6 +32,7 @@ class AniListService {
             title { romaji }
             coverImage { large color }
             bannerImage
+            episodes averageScore seasonYear
           }
         }
       }
@@ -76,6 +78,7 @@ class AniListService {
             title { romaji }
             coverImage { large color }
             bannerImage
+            seasonYear
             description
             genres
             episodes
@@ -116,6 +119,159 @@ class AniListService {
     }
   }
 
+  static Future<List<Anime>> advancedSearchAnime({
+    String? query,
+    List<String>? genres,
+    String? format,
+    String? status,
+    String sort = 'POPULARITY_DESC',
+    int page = 1,
+  }) async {
+    List<String> queryFilters = [];
+    List<String> queryVariables = ['\$page: Int'];
+    Map<String, dynamic> variables = {'page': page};
+
+    if (query != null && query.isNotEmpty) {
+      queryFilters.add('search: \$search');
+      queryVariables.add('\$search: String');
+      variables['search'] = query;
+    }
+    if (genres != null && genres.isNotEmpty) {
+      queryFilters.add('genre_in: \$genres');
+      queryVariables.add('\$genres: [String]');
+      variables['genres'] = genres;
+    }
+    if (format != null && format.isNotEmpty) {
+      queryFilters.add('format: \$format');
+      queryVariables.add('\$format: MediaFormat');
+      variables['format'] = format;
+    }
+    if (status != null && status.isNotEmpty) {
+      queryFilters.add('status: \$status');
+      queryVariables.add('\$status: MediaStatus');
+      variables['status'] = status;
+    }
+
+    String filtersString = queryFilters.isNotEmpty ? ', ' + queryFilters.join(', ') : '';
+    String variablesString = queryVariables.join(', ');
+
+    final String gqlQuery = '''
+      query($variablesString) {
+        Page(page: \$page, perPage: 40) {
+          media(type: ANIME, sort: [$sort]$filtersString) {
+            idMal
+            title { romaji }
+            coverImage { large color }
+            bannerImage
+            episodes averageScore seasonYear
+          }
+        }
+      }
+    ''';
+
+    try {
+      final response = await http.post(
+        Uri.parse(_url),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'query': gqlQuery,
+          'variables': variables
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final List<dynamic> animeList = data['data']['Page']['media'];
+        return animeList.where((json) => json['idMal'] != null).map((json) => Anime.fromJson(json)).toList();
+      } else {
+        print('AniList advanced search failed: ${response.statusCode} - ${response.body}');
+        return [];
+      }
+    } catch (e) {
+      print('AniList Exception: $e');
+      return [];
+    }
+  }
+
+  static Future<List<Anime>> matchAnime({
+    required List<String> genreIn,
+    required List<String> genreNotIn,
+    int? episodesLesser,
+    int? startDateGreater,
+    int? averageScoreGreater,
+  }) async {
+    List<String> queryFilters = [];
+    List<String> queryVariables = [];
+    Map<String, dynamic> variables = {};
+
+    if (genreIn.isNotEmpty) {
+      queryFilters.add('genre_in: \$genreIn');
+      queryVariables.add('\$genreIn: [String]');
+      variables['genreIn'] = genreIn;
+    }
+    if (genreNotIn.isNotEmpty) {
+      queryFilters.add('genre_not_in: \$genreNotIn');
+      queryVariables.add('\$genreNotIn: [String]');
+      variables['genreNotIn'] = genreNotIn;
+    }
+    if (episodesLesser != null) {
+      queryFilters.add('episodes_lesser: \$episodesLesser');
+      queryVariables.add('\$episodesLesser: Int');
+      variables['episodesLesser'] = episodesLesser;
+    }
+    if (startDateGreater != null) {
+      queryFilters.add('startDate_greater: \$startDateGreater');
+      queryVariables.add('\$startDateGreater: FuzzyDateInt');
+      variables['startDateGreater'] = startDateGreater;
+    }
+    if (averageScoreGreater != null) {
+      queryFilters.add('averageScore_greater: \$averageScoreGreater');
+      queryVariables.add('\$averageScoreGreater: Int');
+      variables['averageScoreGreater'] = averageScoreGreater;
+    }
+
+    String filtersString = queryFilters.isNotEmpty ? ', ' + queryFilters.join(', ') : '';
+    String variablesString = queryVariables.isNotEmpty ? '(' + queryVariables.join(', ') + ')' : '';
+
+    final String gqlQuery = '''
+      query$variablesString {
+        Page(page: 1, perPage: 50) {
+          media(type: ANIME, sort: [POPULARITY_DESC]$filtersString) {
+            idMal
+            title { romaji }
+            coverImage { large color }
+            bannerImage
+            episodes averageScore seasonYear
+            genres
+          }
+        }
+      }
+    ''';
+
+    try {
+      final response = await http.post(
+        Uri.parse(_url),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'query': gqlQuery,
+          'variables': variables
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final List<dynamic> animeList = data['data']['Page']['media'];
+        return animeList.where((json) => json['idMal'] != null).map((json) => Anime.fromJson(json)).toList();
+      } else {
+        print('AniList match failed: ${response.statusCode} - ${response.body}');
+        return [];
+      }
+    } catch (e) {
+      print('AniList Match Exception: $e');
+      return [];
+    }
+  }
+
   static Future<List<Anime>> getAnimesByIds(List<int> ids) async {
     if (ids.isEmpty) return [];
 
@@ -127,15 +283,19 @@ class AniListService {
             title { romaji }
             coverImage { large color }
             bannerImage
+            seasonYear
             description
-            genres
-            episodes
-            status
-            averageScore
+                          genres
+              episodes
+              status
+              averageScore
+              streamingEpisodes {
+                title
+              }
+            }
           }
         }
-      }
-    ''';
+      ''';
 
     try {
       final response = await http.post(

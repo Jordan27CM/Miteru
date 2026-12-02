@@ -1,5 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
+import 'dart:async';
 import 'package:translator/translator.dart';
 import '../models/anime_model.dart';
 import '../services/anilist_service.dart';
@@ -8,8 +10,9 @@ import '../services/firebase_service.dart';
 class EpisodesModal extends StatefulWidget {
   final int idMal;
   final Anime anime;
+  final int? initialEpisode;
 
-  const EpisodesModal({super.key, required this.idMal, required this.anime});
+  const EpisodesModal({super.key, required this.idMal, required this.anime, this.initialEpisode});
 
   @override
   State<EpisodesModal> createState() => _EpisodesModalState();
@@ -22,6 +25,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
   Map<int, Map<String, dynamic>> _jikanCache = {};
   Set<int> _fetchedJikanPages = {};
   Set<int> _watchedEpisodes = {};
+  StreamSubscription<List<int>>? _watchedSub;
   
   String? _kitsuId;
   int _kitsuOffset = 0;
@@ -37,11 +41,21 @@ class _EpisodesModalState extends State<EpisodesModal> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _watchedSub = FirebaseService.getWatchedEpisodesStream(widget.idMal).listen((watched) {
+      if (mounted) setState(() => _watchedEpisodes = watched.toSet());
+    });
+    
+    if (widget.initialEpisode != null) {
+      _currentArcOffset = ((widget.initialEpisode! - 1) ~/ 40) * 40;
+      _kitsuOffset = _currentArcOffset;
+    }
+    
     _initData();
   }
 
   @override
   void dispose() {
+    _watchedSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -55,11 +69,6 @@ class _EpisodesModalState extends State<EpisodesModal> {
   }
 
   Future<void> _initData() async {
-    final watched = await FirebaseService.getWatchedEpisodes(widget.idMal);
-    if (mounted) {
-      setState(() => _watchedEpisodes = watched.toSet());
-    }
-
     final kitsuId = await AniListService.getKitsuId(widget.idMal);
     if (kitsuId == null) {
       if (mounted) {
@@ -117,7 +126,12 @@ class _EpisodesModalState extends State<EpisodesModal> {
         _kitsuOffset += 40;
         
         if (isInitial && _episodes.isNotEmpty) {
-          _selectedEpIndex = 0;
+          if (widget.initialEpisode != null) {
+            int idx = _episodes.indexWhere((ep) => ep['number'] == widget.initialEpisode);
+            _selectedEpIndex = idx != -1 ? idx : 0;
+          } else {
+            _selectedEpIndex = 0;
+          }
         }
       }
     } catch (e) {
@@ -135,15 +149,36 @@ class _EpisodesModalState extends State<EpisodesModal> {
   Future<void> _toggleWatched(int epNumber) async {
     final isWatched = _watchedEpisodes.contains(epNumber);
     setState(() {
-      if (isWatched) _watchedEpisodes.remove(epNumber);
-      else _watchedEpisodes.add(epNumber);
+      if (isWatched) {
+        _watchedEpisodes.remove(epNumber);
+      } else {
+        for (int i = 1; i <= epNumber; i++) {
+          _watchedEpisodes.add(i);
+        }
+      }
     });
     
     try {
+      final totalEps = widget.anime.episodes;
       if (isWatched) {
         await FirebaseService.removeWatchedEpisode(widget.idMal, epNumber);
+        if (totalEps != null && epNumber == totalEps) {
+          final list = await FirebaseService.getMyList();
+          if (list[widget.idMal] == 'completed') {
+            await FirebaseService.addFavorite(widget.idMal, status: 'watching');
+          }
+        }
       } else {
-        await FirebaseService.addWatchedEpisode(widget.idMal, epNumber);
+        await FirebaseService.markEpisodesUpTo(widget.idMal, epNumber);
+        if (totalEps != null && epNumber == totalEps) {
+          await FirebaseService.addFavorite(widget.idMal, status: 'completed');
+        } else {
+          final list = await FirebaseService.getMyList();
+          final currentStatus = list[widget.idMal];
+          if (currentStatus != 'watching' && currentStatus != 'completed') {
+            await FirebaseService.addFavorite(widget.idMal, status: 'watching');
+          }
+        }
       }
     } catch (e) {
       setState(() {
@@ -152,8 +187,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString(), style: const TextStyle(color: Colors.white)),
-          backgroundColor: Colors.redAccent,
+          content: Text(e.toString(), style: const TextStyle(color: MiteruColors.ink)),
+          backgroundColor: MiteruColors.danger,
         ));
       }
     }
@@ -178,7 +213,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
       int end = (i + 40 > total) && widget.anime.episodes != null ? total : i + 40;
       items.add(DropdownMenuItem(
         value: i,
-        child: Text('Episodios ${i + 1} - $end', style: const TextStyle(color: Colors.white70)),
+        child: Text('Episodios ${i + 1} - $end', style: const TextStyle(color: MiteruColors.inkMuted)),
       ));
     }
     return items;
@@ -262,8 +297,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
                 errorBuilder: (c, e, s) => Container(
                   width: double.infinity,
                   height: 250,
-                  color: Colors.grey.shade900,
-                  child: const Icon(Icons.broken_image, color: Colors.white54, size: 40),
+                  color: MiteruColors.bg200,
+                  child: const Icon(Icons.broken_image, color: MiteruColors.inkFaint, size: 40),
                 ),
               ),
             ),
@@ -276,11 +311,11 @@ class _EpisodesModalState extends State<EpisodesModal> {
             runSpacing: 8,
             children: [
               if (ep['score'] != null) 
-                _buildBadge(Icons.star, '${ep['score']}', Colors.amber),
-              _buildBadge(Icons.access_time, '${ep['length'] ?? widget.anime.duration ?? "??"}m', Colors.white70),
-              _buildBadge(Icons.calendar_today, airDateStr, Colors.white70),
+                _buildBadge(Icons.star, '${ep['score']}', MiteruColors.score),
+              _buildBadge(Icons.access_time, '${ep['length'] ?? widget.anime.duration ?? "??"}m', MiteruColors.inkMuted),
+              _buildBadge(Icons.calendar_today, airDateStr, MiteruColors.inkMuted),
               if (ep['filler'] == true) 
-                _buildBadge(Icons.warning_amber_rounded, 'Relleno', Colors.redAccent),
+                _buildBadge(Icons.warning_amber_rounded, 'Relleno', MiteruColors.danger),
               if (ep['recap'] == true) 
                 _buildBadge(Icons.history, 'Resumen', Colors.orangeAccent),
             ],
@@ -290,13 +325,13 @@ class _EpisodesModalState extends State<EpisodesModal> {
           // Títulos
           Text(
             ep['title'] ?? 'Episodio ${ep['number'] ?? ""}',
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+            style: const TextStyle(color: MiteruColors.ink, fontSize: 24, fontWeight: FontWeight.bold),
           ),
           if (ep['titleJapanese'] != null || ep['titleRomaji'] != null) ...[
             const SizedBox(height: 6),
             Text(
               '${ep['titleJapanese'] ?? ''} ${ep['titleRomaji'] != null ? '(${ep['titleRomaji']})' : ''}',
-              style: const TextStyle(color: Colors.white54, fontSize: 14, fontStyle: FontStyle.italic),
+              style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 14, fontStyle: FontStyle.italic),
             ),
           ],
           
@@ -306,17 +341,17 @@ class _EpisodesModalState extends State<EpisodesModal> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Sinopsis', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text('Sinopsis', style: TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold)),
               Row(
                 children: [
                   if (ep['number'] != null)
                     TextButton.icon(
                       icon: Icon(_watchedEpisodes.contains(ep['number']) ? Icons.check_circle : Icons.radio_button_unchecked, 
-                          color: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent : Colors.white70, size: 16),
+                          color: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success : MiteruColors.inkMuted, size: 16),
                       label: Text(_watchedEpisodes.contains(ep['number']) ? 'Visto' : 'Marcar Visto', 
-                          style: TextStyle(color: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent : Colors.white70)),
+                          style: TextStyle(color: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success : MiteruColors.inkMuted)),
                       style: TextButton.styleFrom(
-                        backgroundColor: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent.withOpacity(0.1) : Colors.white10,
+                        backgroundColor: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success.withOpacity(0.1) : Colors.white10,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -326,11 +361,11 @@ class _EpisodesModalState extends State<EpisodesModal> {
                   if (ep['synopsis'] != null && ep['synopsis'].toString().isNotEmpty && !isTranslated)
                     TextButton.icon(
                       icon: isTranslating 
-                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blueAccent))
-                          : const Icon(Icons.translate, color: Colors.blueAccent, size: 16),
-                      label: Text(isTranslating ? 'Traduciendo...' : 'Traducir al Español', style: const TextStyle(color: Colors.blueAccent)),
+                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.brand))
+                          : const Icon(Icons.translate, color: MiteruColors.brand, size: 16),
+                      label: Text(isTranslating ? 'Traduciendo...' : 'Traducir al Español', style: const TextStyle(color: MiteruColors.brand)),
                       style: TextButton.styleFrom(
-                        backgroundColor: Colors.blueAccent.withOpacity(0.1),
+                        backgroundColor: MiteruColors.brand.withOpacity(0.1),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -345,7 +380,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
           // Texto Sinopsis
           Text(
             synopsis,
-            style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.6),
+            style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 15, height: 1.6),
           ),
         ],
       ),
@@ -361,7 +396,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
         if (index == _episodes.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(child: CircularProgressIndicator(color: Colors.blueAccent)),
+            child: Center(child: CircularProgressIndicator(color: MiteruColors.brand)),
           );
         }
         
@@ -377,7 +412,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
           margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: isSelected ? Colors.blueAccent.withOpacity(0.5) : Colors.white10),
+            side: BorderSide(color: isSelected ? MiteruColors.brand.withOpacity(0.5) : Colors.white10),
           ),
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -401,8 +436,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
                     errorBuilder: (_, __, ___) => Container(
                       width: 100, 
                       height: 60, 
-                      color: Colors.grey.shade900,
-                      child: const Icon(Icons.broken_image, color: Colors.white54, size: 16),
+                      color: MiteruColors.bg200,
+                      child: const Icon(Icons.broken_image, color: MiteruColors.inkFaint, size: 16),
                     ),
                   ),
                 ),
@@ -413,7 +448,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
                     child: Text(
                       ep['title'] ?? 'Episodio ${ep['number'] ?? ""}',
                       style: TextStyle(
-                        color: _watchedEpisodes.contains(ep['number']) ? Colors.white54 : Colors.white, 
+                        color: _watchedEpisodes.contains(ep['number']) ? MiteruColors.inkFaint : MiteruColors.ink, 
                         fontSize: 14, fontWeight: FontWeight.bold
                       ),
                       maxLines: 2,
@@ -422,13 +457,13 @@ class _EpisodesModalState extends State<EpisodesModal> {
                   ),
                   if (_watchedEpisodes.contains(ep['number'])) ...[
                     const SizedBox(width: 8),
-                    const Icon(Icons.check_circle, color: Colors.greenAccent, size: 16),
+                    const Icon(Icons.check_circle, color: MiteruColors.success, size: 16),
                   ]
                 ],
               ),
               subtitle: Text(
                 '${ep['length'] ?? "??"} min',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 12),
               ),
               children: [
                 Container(
@@ -443,9 +478,9 @@ class _EpisodesModalState extends State<EpisodesModal> {
                         runSpacing: 8,
                         children: [
                           if (ep['score'] != null) 
-                            _buildBadge(Icons.star, '${ep['score']}', Colors.amber),
+                            _buildBadge(Icons.star, '${ep['score']}', MiteruColors.score),
                           if (ep['filler'] == true) 
-                            _buildBadge(Icons.warning_amber_rounded, 'Relleno', Colors.redAccent),
+                            _buildBadge(Icons.warning_amber_rounded, 'Relleno', MiteruColors.danger),
                           if (ep['recap'] == true) 
                             _buildBadge(Icons.history, 'Resumen', Colors.orangeAccent),
                         ],
@@ -457,19 +492,19 @@ class _EpisodesModalState extends State<EpisodesModal> {
                           if (ep['number'] != null)
                             TextButton.icon(
                               icon: Icon(_watchedEpisodes.contains(ep['number']) ? Icons.check_circle : Icons.radio_button_unchecked, 
-                                  color: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent : Colors.white70, size: 14),
+                                  color: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success : MiteruColors.inkMuted, size: 14),
                               label: Text(_watchedEpisodes.contains(ep['number']) ? 'Visto' : 'Marcar Visto', 
-                                  style: TextStyle(color: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent : Colors.white70, fontSize: 12)),
-                              style: TextButton.styleFrom(backgroundColor: _watchedEpisodes.contains(ep['number']) ? Colors.greenAccent.withOpacity(0.1) : Colors.white10),
+                                  style: TextStyle(color: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success : MiteruColors.inkMuted, fontSize: 12)),
+                              style: TextButton.styleFrom(backgroundColor: _watchedEpisodes.contains(ep['number']) ? MiteruColors.success.withOpacity(0.1) : Colors.white10),
                               onPressed: () => _toggleWatched(ep['number']),
                             ),
                           if (ep['synopsis'] != null && ep['synopsis'].toString().isNotEmpty && ep['isTranslated'] != true)
                             TextButton.icon(
                               icon: ep['isTranslating'] == true
-                                  ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blueAccent))
-                                  : const Icon(Icons.translate, color: Colors.blueAccent, size: 14),
-                              label: Text(ep['isTranslating'] == true ? 'Traduciendo...' : 'Traducir', style: const TextStyle(color: Colors.blueAccent, fontSize: 12)),
-                              style: TextButton.styleFrom(backgroundColor: Colors.blueAccent.withOpacity(0.1)),
+                                  ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: MiteruColors.brand))
+                                  : const Icon(Icons.translate, color: MiteruColors.brand, size: 14),
+                              label: Text(ep['isTranslating'] == true ? 'Traduciendo...' : 'Traducir', style: const TextStyle(color: MiteruColors.brand, fontSize: 12)),
+                              style: TextButton.styleFrom(backgroundColor: MiteruColors.brand.withOpacity(0.1)),
                               onPressed: ep['isTranslating'] == true ? null : () => _translateSynopsis(index),
                             ),
                         ],
@@ -477,7 +512,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
                       const SizedBox(height: 8),
                       Text(
                         ep['synopsis'] ?? 'No hay sinopsis',
-                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+                        style: const TextStyle(color: MiteruColors.inkMuted, fontSize: 13, height: 1.5),
                       ),
                     ],
                   ),
@@ -499,7 +534,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
         if (index == _episodes.length) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(child: CircularProgressIndicator(color: Colors.blueAccent)),
+            child: Center(child: CircularProgressIndicator(color: MiteruColors.brand)),
           );
         }
         
@@ -521,7 +556,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white.withOpacity(0.08) : Colors.transparent,
+                color: isSelected ? MiteruColors.ink.withOpacity(0.08) : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: isSelected ? Colors.white24 : Colors.transparent),
               ),
@@ -542,8 +577,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
                         errorBuilder: (_, __, ___) => Container(
                           width: 120, 
                           height: 68, 
-                          color: Colors.grey.shade900,
-                          child: const Icon(Icons.broken_image, color: Colors.white54, size: 20),
+                          color: MiteruColors.bg200,
+                          child: const Icon(Icons.broken_image, color: MiteruColors.inkFaint, size: 20),
                         ),
                       ),
                     ),
@@ -560,8 +595,8 @@ class _EpisodesModalState extends State<EpisodesModal> {
                                 ep['title'] ?? 'Episodio ${ep['number'] ?? ""}',
                                 style: TextStyle(
                                   color: isSelected 
-                                      ? Colors.white 
-                                      : (_watchedEpisodes.contains(ep['number']) ? Colors.white30 : Colors.white70), 
+                                      ? MiteruColors.ink 
+                                      : (_watchedEpisodes.contains(ep['number']) ? Colors.white30 : MiteruColors.inkMuted), 
                                   fontSize: 14, 
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal
                                 ),
@@ -571,19 +606,19 @@ class _EpisodesModalState extends State<EpisodesModal> {
                             ),
                             if (_watchedEpisodes.contains(ep['number'])) ...[
                               const SizedBox(width: 8),
-                              const Icon(Icons.check_circle, color: Colors.greenAccent, size: 14),
+                              const Icon(Icons.check_circle, color: MiteruColors.success, size: 14),
                             ]
                           ],
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Text('${ep['length'] ?? "??"}m', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            Text('${ep['length'] ?? "??"}m', style: const TextStyle(color: MiteruColors.inkFaint, fontSize: 12)),
                             if (ep['filler'] == true) ...[
                               const SizedBox(width: 8),
-                              const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 12),
+                              const Icon(Icons.warning_amber_rounded, color: MiteruColors.danger, size: 12),
                               const SizedBox(width: 2),
-                              const Text('Relleno', style: TextStyle(color: Colors.redAccent, fontSize: 10)),
+                              const Text('Relleno', style: TextStyle(color: MiteruColors.danger, fontSize: 10)),
                             ],
                           ],
                         ),
@@ -611,9 +646,9 @@ class _EpisodesModalState extends State<EpisodesModal> {
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF0e0e11).withOpacity(0.85),
+                color: MiteruColors.bg000.withOpacity(0.85),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.1), width: 1.5),
+                border: Border.all(color: MiteruColors.ink.withOpacity(0.1), width: 1.5),
               ),
               child: Column(
                 children: [
@@ -621,9 +656,9 @@ class _EpisodesModalState extends State<EpisodesModal> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Colors.white.withOpacity(0.1))),
+                      border: Border(bottom: BorderSide(color: MiteruColors.ink.withOpacity(0.1))),
                       gradient: LinearGradient(
-                        colors: [Colors.white.withOpacity(0.05), Colors.transparent],
+                        colors: [MiteruColors.ink.withOpacity(0.05), Colors.transparent],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                       )
@@ -634,12 +669,12 @@ class _EpisodesModalState extends State<EpisodesModal> {
                         Expanded(
                           child: Row(
                             children: [
-                              const Icon(Icons.video_library_rounded, color: Colors.white, size: 24),
+                              const Icon(Icons.video_library_rounded, color: MiteruColors.ink, size: 24),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
                                   'Episodios: ${widget.anime.title}', 
-                                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(color: MiteruColors.ink, fontSize: 18, fontWeight: FontWeight.bold),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -647,14 +682,14 @@ class _EpisodesModalState extends State<EpisodesModal> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.1),
+                                  color: MiteruColors.ink.withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButton<int>(
                                     value: _currentArcOffset,
-                                    dropdownColor: const Color(0xFF1a1a24),
-                                    icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white70),
+                                    dropdownColor: MiteruColors.bg100,
+                                    icon: const Icon(Icons.keyboard_arrow_down, color: MiteruColors.inkMuted),
                                     items: _buildArcDropdownItems(),
                                     onChanged: _onArcSelected,
                                   ),
@@ -664,7 +699,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white70),
+                          icon: const Icon(Icons.close, color: MiteruColors.inkMuted),
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
@@ -674,9 +709,9 @@ class _EpisodesModalState extends State<EpisodesModal> {
                   // BODY
                   Expanded(
                     child: _isLoading 
-                        ? const Center(child: CircularProgressIndicator(color: Colors.blueAccent))
+                        ? const Center(child: CircularProgressIndicator(color: MiteruColors.brand))
                         : _episodes.isEmpty
-                            ? const Center(child: Text('No se encontraron episodios oficiales.', style: TextStyle(color: Colors.white54)))
+                            ? const Center(child: Text('No se encontraron episodios oficiales.', style: TextStyle(color: MiteruColors.inkFaint)))
                             : isDesktop
                                 ? Row(
                                     children: [
@@ -686,13 +721,13 @@ class _EpisodesModalState extends State<EpisodesModal> {
                                         child: _buildDesktopList(),
                                       ),
                                       // DIVISOR
-                                      Container(width: 1, color: Colors.white.withOpacity(0.1)),
+                                      Container(width: 1, color: MiteruColors.ink.withOpacity(0.1)),
                                       // PANEL DERECHO (Detalles)
                                       Expanded(
                                         flex: 3,
                                         child: _selectedEpIndex != null 
                                             ? _buildEpisodeDetails(_selectedEpIndex!)
-                                            : const Center(child: Text('Selecciona un episodio', style: TextStyle(color: Colors.white54))),
+                                            : const Center(child: Text('Selecciona un episodio', style: TextStyle(color: MiteruColors.inkFaint))),
                                       ),
                                     ],
                                   )
