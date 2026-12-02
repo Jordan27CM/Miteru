@@ -40,9 +40,12 @@ class _MyListScreenState extends State<MyListScreen> {
   // Lista guardada: no se vuelve a pedir al filtrar ni al cambiar el tamaño de la ventana.
   Future<(Map<int, String>, List<Anime>)>? _listFuture;
   String? _listUid;
+  Map<int, List<int>> _watched = {};
 
   Future<(Map<int, String>, List<Anime>)> _loadList() async {
-    final myList = await FirebaseService.getMyList();
+    // Una sola lectura trae la lista y los episodios vistos (para la barra de progreso).
+    final (myList, watched) = await FirebaseService.libraryStream().first;
+    _watched = watched;
     if (myList.isEmpty) return (myList, <Anime>[]);
     return (myList, await AniListService.getAnimesByIds(myList.keys.toList()));
   }
@@ -177,6 +180,7 @@ class _MyListScreenState extends State<MyListScreen> {
                       return AnimeCard(
                         anime: anime,
                         badge: _buildStatusBadge(statusOf(anime)),
+                        watched: _watched[anime.idMal]?.length,
                         onTap: () => Navigator.push(context, MaterialPageRoute(
                           builder: (context) => DetailsScreen(idMal: anime.idMal, initialHexColor: anime.hexColor),
                         )).then((_) => setState(() => _listFuture = null)),

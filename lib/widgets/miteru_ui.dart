@@ -121,17 +121,21 @@ class ScoreBadge extends StatelessWidget {
 
 /// Tarjeta de anime: póster 2:3 con nota (y un badge opcional arriba a la derecha),
 /// título de 2 líneas y "año · episodios" debajo.
+/// Con [watched] (episodios vistos) muestra una barra de progreso al pie del póster.
 class AnimeCard extends StatelessWidget {
   final Anime anime;
   final VoidCallback? onTap;
   final Widget? badge;
-  const AnimeCard({super.key, required this.anime, this.onTap, this.badge});
+  final int? watched;
+  const AnimeCard({super.key, required this.anime, this.onTap, this.badge, this.watched});
 
   @override
   Widget build(BuildContext context) {
+    final total = anime.episodes;
+    final seen = watched ?? 0;
     final meta = [
       if (anime.seasonYear != null) '${anime.seasonYear}',
-      if (anime.episodes != null) '${anime.episodes} ep.',
+      if (seen > 0) total != null ? '$seen/$total ep.' : '$seen ep. vistos' else if (total != null) '$total ep.',
     ].join(' · ');
 
     return Semantics(
@@ -164,6 +168,20 @@ class AnimeCard extends StatelessWidget {
                     if (anime.averageScore != null)
                       Positioned(left: 8, bottom: 8, child: ScoreBadge(anime.averageScore)),
                     if (badge != null) Positioned(top: 8, right: 8, child: badge!),
+                    if (seen > 0 && total != null && total > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: LinearProgressIndicator(
+                          value: (seen / total).clamp(0.0, 1.0),
+                          minHeight: 4,
+                          backgroundColor: MiteruColors.scrim,
+                          color: MiteruColors.brand,
+                          semanticsLabel: 'Progreso',
+                          semanticsValue: '$seen de $total episodios',
+                        ),
+                      ),
                   ],
                 ),
               ),
