@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'main_layout.dart';
 
 class LandingScreen extends StatelessWidget {
@@ -7,7 +8,7 @@ class LandingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: MiteruColors.bg000,
       body: Stack(
         children: [
           // Fondo con gradiente y formas sutiles
@@ -18,9 +19,9 @@ class LandingScreen extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF0F172A),
-                    Color(0xFF1E1B4B), // Tonos morados muy oscuros
-                    Color(0xFF0F172A),
+                    MiteruColors.bg000,
+                    MiteruColors.bg100, // Tonos morados muy oscuros
+                    MiteruColors.bg000,
                   ],
                 ),
               ),
@@ -36,9 +37,9 @@ class LandingScreen extends StatelessWidget {
               height: 400,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.deepPurpleAccent.withOpacity(0.15),
+                color: MiteruColors.brand.withValues(alpha: 0.15),
                 boxShadow: [
-                  BoxShadow(color: Colors.deepPurpleAccent.withOpacity(0.2), blurRadius: 100, spreadRadius: 50),
+                  BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.2), blurRadius: 100, spreadRadius: 50),
                 ],
               ),
             ),
@@ -51,9 +52,9 @@ class LandingScreen extends StatelessWidget {
               height: 300,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.blueAccent.withOpacity(0.1),
+                color: MiteruColors.brand.withValues(alpha: 0.1),
                 boxShadow: [
-                  BoxShadow(color: Colors.blueAccent.withOpacity(0.1), blurRadius: 100, spreadRadius: 50),
+                  BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.1), blurRadius: 100, spreadRadius: 50),
                 ],
               ),
             ),
@@ -69,17 +70,9 @@ class LandingScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     // Logo / Título
-                    const Text(
-                      'MITERU',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 64,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 8,
-                        shadows: [
-                          Shadow(color: Colors.deepPurpleAccent, blurRadius: 30, offset: Offset(0, 4)),
-                        ],
-                      ),
+                    Text(
+                      'Miteru',
+                      style: miteruDisplay(fontSize: 64),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
@@ -89,7 +82,7 @@ class LandingScreen extends StatelessWidget {
                       'Tu puerta de entrada al inmenso mundo del anime.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: MiteruColors.inkMuted,
                         fontSize: 22,
                         fontWeight: FontWeight.w500,
                         height: 1.5,
@@ -102,7 +95,7 @@ class LandingScreen extends StatelessWidget {
                       'Explora el catálogo, lee sinopsis en español y navega libremente sin necesidad de registrarte. Cuando estés listo, crea una cuenta para guardar tus favoritos para siempre en la nube.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white54,
+                        color: MiteruColors.inkFaint,
                         fontSize: 16,
                         height: 1.6,
                       ),
@@ -130,13 +123,13 @@ class LandingScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 20),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Colors.deepPurpleAccent, Colors.purple],
+                              colors: [MiteruColors.brand, MiteruColors.brand],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(40),
                             boxShadow: [
-                              BoxShadow(color: Colors.deepPurpleAccent.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, 8)),
+                              BoxShadow(color: MiteruColors.brand.withValues(alpha: 0.5), blurRadius: 20, offset: const Offset(0, 8)),
                             ],
                           ),
                           child: const Row(
@@ -144,10 +137,10 @@ class LandingScreen extends StatelessWidget {
                             children: [
                               Text(
                                 'Empezar a Explorar',
-                                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: MiteruColors.onBrand, fontSize: 18, fontWeight: FontWeight.bold),
                               ),
                               SizedBox(width: 12),
-                              Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                              Icon(Icons.arrow_forward_rounded, color: MiteruColors.onBrand),
                             ],
                           ),
                         ),

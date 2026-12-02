@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../theme/miteru_theme.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
 import 'my_list_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/miteru_ui.dart';
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -14,77 +16,116 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
   
-  final List<Widget> _screens = [
+  // Misma clave en ambos diseños: al cruzar el ancho de escritorio las pestañas se mueven, no se recrean.
+  final _stackKey = GlobalKey();
+
+  final _listFilter = ValueNotifier('all');
+
+  late final List<Widget> _screens = [
     const HomeScreen(),
     const SearchScreen(),
-    const MyListScreen(),
-    const ProfileScreen(),
+    MyListScreen(filter: _listFilter),
+    ProfileScreen(onOpenList: (status) {
+      _listFilter.value = status;
+      setState(() => _currentIndex = 2);
+    }),
   ];
 
+  @override
+  void dispose() {
+    _listFilter.dispose();
+    super.dispose();
+  }
+
   Widget _buildLogo() {
+    // Wordmark del sistema de diseño: nombre en display + punto bermellón.
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        Text('Miteru', style: miteruDisplay(fontSize: 24)),
         Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Colors.deepPurpleAccent, Colors.purple],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(color: Colors.deepPurpleAccent.withOpacity(0.5), blurRadius: 8, offset: const Offset(0, 3)),
-            ],
-          ),
-          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
-        ),
-        const SizedBox(width: 12),
-        const Text(
-          'MITERU',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2,
-            fontSize: 22,
-            color: Colors.white,
-          ),
+          width: 6,
+          height: 6,
+          margin: const EdgeInsets.only(left: 2, bottom: 6),
+          decoration: const BoxDecoration(color: MiteruColors.brand, shape: BoxShape.circle),
         ),
       ],
     );
   }
 
+  /// Pestaña de la barra superior (escritorio ancho).
+  Widget _topTab(int index, IconData icon, IconData selectedIcon, String label) {
+    final selected = _currentIndex == index;
+    return Semantics(
+      selected: selected,
+      child: TextButton.icon(
+        onPressed: () => setState(() => _currentIndex = index),
+        icon: Icon(selected ? selectedIcon : icon, size: 20),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          foregroundColor: selected ? MiteruColors.brandText : MiteruColors.inkMuted,
+          backgroundColor: selected ? MiteruColors.brandSoft : null,
+          textStyle: TextStyle(fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: const StadiumBorder(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width >= 600;
+    final width = MediaQuery.sizeOf(context).width;
+    // Escritorio ancho: barra superior. Tablet: barra lateral. Móvil: barra inferior.
+    final isWide = width >= kBpDesktop;
+    final isDesktop = width >= 600;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A), // Fondo base
+      backgroundColor: MiteruColors.bg000, // Fondo base
       
-      appBar: AppBar(
-        title: _buildLogo(),
-        centerTitle: true, // Siempre centrado (Web y Celular)
-        backgroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: isWide
+          ? AppBar(
+              backgroundColor: MiteruColors.bg100,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              toolbarHeight: 64,
+              shape: const Border(bottom: BorderSide(color: MiteruColors.line)),
+              titleSpacing: 0,
+              title: ContentWidth(
+                child: Row(
+                  children: [
+                    _buildLogo(),
+                    const SizedBox(width: 32),
+                    _topTab(0, Icons.home_outlined, Icons.home_rounded, 'Inicio'),
+                    const SizedBox(width: 4),
+                    _topTab(1, Icons.search_rounded, Icons.search_rounded, 'Buscar'),
+                    const SizedBox(width: 4),
+                    _topTab(2, Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'Mi Lista'),
+                    const SizedBox(width: 4),
+                    _topTab(3, Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+                  ],
+                ),
+              ),
+            )
+          : AppBar(
+              title: _buildLogo(),
+              centerTitle: true, // Siempre centrado (tablet y celular)
+              backgroundColor: MiteruColors.bg000,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+            ),
 
-      body: isDesktop
+      body: isDesktop && !isWide
           ? Row(
               children: [
                 NavigationRail(
-                  backgroundColor: const Color(0xFF0B1121), // Un tono ligeramente más oscuro para contrastar
                   selectedIndex: _currentIndex,
                   onDestinationSelected: (index) {
                     setState(() => _currentIndex = index);
                   },
                   labelType: NavigationRailLabelType.all,
-                  selectedLabelTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                  unselectedLabelTextStyle: const TextStyle(color: Colors.white54),
-                  selectedIconTheme: const IconThemeData(color: Colors.white),
-                  unselectedIconTheme: const IconThemeData(color: Colors.white54),
                   useIndicator: true,
-                  indicatorColor: Colors.deepPurpleAccent.withOpacity(0.4),
                   destinations: const [
                     NavigationRailDestination(
                       icon: Icon(Icons.home_outlined),
@@ -108,57 +149,51 @@ class _MainLayoutState extends State<MainLayout> {
                     ),
                   ],
                 ),
-                const VerticalDivider(thickness: 1, width: 1, color: Colors.white12),
+                const VerticalDivider(thickness: 1, width: 1, color: MiteruColors.line),
                 
                 Expanded(
                   child: IndexedStack(
+                    key: _stackKey,
                     index: _currentIndex,
                     children: _screens,
                   ),
                 ),
               ],
             )
-          : IndexedStack( 
+          : IndexedStack(
+              key: _stackKey,
               index: _currentIndex,
               children: _screens,
             ),
       
-      bottomNavigationBar: isDesktop ? null : NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF0F172A), 
-          indicatorColor: Colors.deepPurpleAccent.withOpacity(0.3), 
-          labelTextStyle: MaterialStateProperty.all(
-            const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)
+      // Colores de la barra: navigationBarTheme en theme/miteru_theme.dart.
+      bottomNavigationBar: isDesktop ? null : NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
+          setState(() => _currentIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Inicio',
           ),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
-            setState(() => _currentIndex = index);
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined, color: Colors.white54),
-              selectedIcon: Icon(Icons.home_rounded, color: Colors.white),
-              label: 'Inicio',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.search_rounded, color: Colors.white54),
-              selectedIcon: Icon(Icons.search_rounded, color: Colors.white),
-              label: 'Buscar',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bookmark_border_rounded, color: Colors.white54),
-              selectedIcon: Icon(Icons.bookmark_rounded, color: Colors.white),
-              label: 'Mi Lista',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded, color: Colors.white54),
-              selectedIcon: Icon(Icons.person_rounded, color: Colors.white),
-              label: 'Perfil',
-            ),
-          ],
-        ),
+          NavigationDestination(
+            icon: Icon(Icons.search_rounded),
+            selectedIcon: Icon(Icons.search_rounded),
+            label: 'Buscar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bookmark_border_rounded),
+            selectedIcon: Icon(Icons.bookmark_rounded),
+            label: 'Mi Lista',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Perfil',
+          ),
+        ],
       ),
     );
   }

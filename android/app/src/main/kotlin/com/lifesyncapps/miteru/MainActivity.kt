@@ -1,4 +1,4 @@
-package com.example.web_anime
+package com.lifesyncapps.miteru
 
 import io.flutter.embedding.android.FlutterActivity
 

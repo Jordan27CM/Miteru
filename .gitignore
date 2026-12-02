@@ -48,3 +48,11 @@ app.*.map.json
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 lib/firebase_options.dart
+
+# Clave de firma de Android (nunca en git)
+android/key.properties
+*.jks
+*.keystore
+
+# Caché de despliegues de Firebase
+.firebase/
