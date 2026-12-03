@@ -126,7 +126,7 @@ class _EpisodesModalState extends State<EpisodesModal> {
           }
           _episodes.add(kEp);
         }
-        _kitsuOffset += 40;
+        _kitsuOffset += kitsuBatch.length;
 
         if (isInitial && _episodes.isNotEmpty) {
           if (widget.initialEpisode != null) {

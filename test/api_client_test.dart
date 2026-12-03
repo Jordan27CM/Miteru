@@ -54,4 +54,16 @@ void main() {
     expect(isExpectedNetworkError(const HttpStatusException(503)), isTrue);
     expect(isExpectedNetworkError(TypeError()), isFalse);
   });
+
+  test('si falla una página de Kitsu no se saltan sus episodios', () async {
+    ApiClient.client = MockClient((req) async {
+      final offset = int.parse(req.url.queryParameters['page[offset]']!);
+      if (offset == 40) return http.Response('', 404);
+      return http.Response(json.encode({'data': [for (var i = 1; i <= 20; i++) {'attributes': {'number': offset + i}}]}), 200);
+    });
+    // Falla la primera página (41-60): no debe devolver la segunda (61-80) como si fuera la siguiente.
+    expect(await AniListService.fetchKitsuEpisodesBatch('1', 40), isEmpty);
+    // Falla la segunda: devuelve solo la primera, y el modal avanza 20, no 40.
+    expect((await AniListService.fetchKitsuEpisodesBatch('1', 20)).map((e) => e['number']), List.generate(20, (i) => i + 21));
+  });
 }

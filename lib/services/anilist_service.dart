@@ -307,9 +307,10 @@ class AniListService {
       List<Map<String, dynamic>> episodes = [];
       
       for (var res in responses) {
-        if (res.statusCode != 200) continue;
+        // Si una página falla se corta ahí, para no saltarse sus episodios.
+        if (res.statusCode != 200) break;
         final data = json.decode(res.body);
-        if (data['data'] == null) continue;
+        if (data['data'] == null) break;
         for (var ep in data['data']) {
           final attr = ep['attributes'];
           if (attr == null) continue;

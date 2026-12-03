@@ -29,6 +29,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isLoading = false;
   bool _isLoadingMore = false;
   bool _hasMore = true;
+  int _searchSeq = 0;
   int _page = 1;
   
   // Hub Data
@@ -126,6 +127,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _performSearch({bool isInitial = false}) async {
+    final seq = ++_searchSeq;
     if (isInitial) {
       setState(() {
         _isLoading = true;
@@ -157,6 +159,7 @@ class _SearchScreenState extends State<SearchScreen> {
         );
       }
 
+      if (!mounted || seq != _searchSeq) return; // llegó tarde: ya hay una búsqueda más nueva
       setState(() {
         if (isInitial) {
           _searchResults = results;
@@ -164,12 +167,15 @@ class _SearchScreenState extends State<SearchScreen> {
           _searchResults.addAll(results);
         }
         
-        if (results.isEmpty || results.length < 40) {
+        // Se filtran los animes sin idMal, así que una página corta no significa que sea la última.
+        // shortcut: se detiene si una página entera viene sin idMal; usar pageInfo.hasNextPage si pasa.
+        if (results.isEmpty) {
           _hasMore = false;
         }
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted || seq != _searchSeq) return;
       setState(() {
         _isLoading = false;
         _hasMore = false;

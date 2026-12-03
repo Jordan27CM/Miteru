@@ -263,7 +263,7 @@ class _EpisodeTrackerDialogState extends State<EpisodeTrackerDialog> {
                                       isWatched ? Icons.check_circle_rounded : Icons.circle_outlined,
                                       color: isWatched ? MiteruColors.success : MiteruColors.inkFaint,
                                     ),
-                                    onPressed: () => _handleEpisodeToggle(ep, isWatched, widget.anime.episodes),
+                                    onPressed: () => _handleEpisodeToggle(ep, isWatched, widget.anime.episodes ?? _realEpisodeCount),
                                   ),
                                 ],
                               ),
